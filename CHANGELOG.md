@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### 📚 Documentation
+
+- Show how to mix backtick and tilde fences when nesting directives (<gh-issue:493>).
+
 ## 5.2.0 - 2026-11-10
 
 Heading anchors are now stable and documented:
