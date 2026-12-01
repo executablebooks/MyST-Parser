@@ -1894,6 +1894,9 @@ class DocutilsRenderer(RendererProtocol):
         for node in newdoc:
             if node["names"]:
                 self.document.note_explicit_target(node, node)
+        # Docutils resolves named hyperlinks using the host document's refnames.
+        for name, references in newdoc.refnames.items():
+            self.document.refnames.setdefault(name, []).extend(references)
         self.current_node.extend(newdoc.children)
 
     def render_directive(

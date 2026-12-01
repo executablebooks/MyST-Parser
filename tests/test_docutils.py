@@ -52,6 +52,26 @@ def test_parser():
     )
 
 
+def test_eval_rst_named_external_links() -> None:
+    """Both table cells resolve their named reference to the external URL."""
+    source = """```{eval-rst}
+======  ======
+First   Second
+======  ======
+guide_  guide_
+======  ======
+
+.. _guide: https://example.org/guide
+```
+"""
+    document = publish_doctree(source, parser=Parser())
+    table = next(document.findall(nodes.table))
+    assert [ref.get("refuri") for ref in table.findall(nodes.reference)] == [
+        "https://example.org/guide",
+        "https://example.org/guide",
+    ]
+
+
 def test_parsed_literal_preserves_line_edge_whitespace():
     """Line-edge whitespace survives inline parsing in parsed literals."""
     source = "\n".join(
