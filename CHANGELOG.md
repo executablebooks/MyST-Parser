@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### 🐛 Bug Fixes
+
+- Resolve named external hyperlinks inside `{eval-rst}` blocks, including links in tables.
+
 ## 5.2.0 - 2026-11-10
 
 Heading anchors are now stable and documented:
