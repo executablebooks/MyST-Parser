@@ -538,6 +538,12 @@ In addition, configuration to more finely tune this behaviour has been added.
 - `myst_all_links_external=True`, will make all links be treated as (1)
 - `myst_url_schemes=("http", "https")`, sets what URL schemes are treated as (1)
 - `myst_ref_domains=("std", "py")`, sets what Sphinx reference domains are checked, when handling (3)
+## Unreleased
+
+### 📚 Documentation
+
+- Show how to mix backtick and tilde fences when nesting directives (<gh-issue:493>).
+
 
 See [Markdown Links and Referencing](docs/syntax/cross-referencing.md) for more information.
 
