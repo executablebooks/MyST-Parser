@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Ordered lists honor the HTML `type` attribute for alphabetic and Roman numbering.
+
 ## 5.2.0 - 2026-11-10
 
 Heading anchors are now stable and documented:
