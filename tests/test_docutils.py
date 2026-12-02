@@ -52,6 +52,31 @@ def test_parser():
     )
 
 
+@pytest.mark.parametrize(
+    ("attrs", "enumtype"),
+    [
+        ("type=1", "arabic"),
+        ("type=a", "loweralpha"),
+        ("type=A", "upperalpha"),
+        ("type=i", "lowerroman"),
+        ("type=I", "upperroman"),
+        ("type=unknown", "arabic"),
+        ("type=A style=lower-roman", "lowerroman"),
+        ("type=A style=unknown", "upperalpha"),
+    ],
+)
+def test_ordered_list_type(attrs, enumtype):
+    document = publish_doctree(
+        f"{{{attrs}}}\n3) notice",
+        parser=Parser(),
+        settings_overrides={"myst_enable_extensions": ["attrs_block"]},
+    )
+    ordered_list = next(document.findall(nodes.enumerated_list))
+    assert ordered_list["enumtype"] == enumtype
+    assert ordered_list["start"] == 3
+    assert ordered_list["suffix"] == ")"
+
+
 def test_parsed_literal_preserves_line_edge_whitespace():
     """Line-edge whitespace survives inline parsing in parsed literals."""
     source = "\n".join(

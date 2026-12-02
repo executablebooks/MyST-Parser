@@ -990,14 +990,16 @@ Here is a paragraph with attributes.
 but only certain key-value attributes are supported for each syntax.
 
 
-For **ordered lists**, the `style` key is supported, and can be one of `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman`:
+For **ordered lists**, the `style` key accepts `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, or `upper-roman`.
+The HTML `type` key accepts the corresponding values `1`, `a`, `A`, `i`, and `I`.
+If both keys are present, a supported `style` takes precedence.
 
 :::{syntax-example}
 {style=lower-alpha}
 1. a
 2. b
 
-{style=upper-alpha}
+{type=A}
 1. a
 2. b
 
