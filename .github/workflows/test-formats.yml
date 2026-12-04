@@ -55,12 +55,15 @@ jobs:
       run: |
         sphinx-build -nW --keep-going -b ${{ matrix.format }} docs/ docs/_build/${{ matrix.format }}
     - name: Make PDF
-      uses: xu-cheng/latex-action@v2
+      uses: xu-cheng/latex-action@v3
       with:
+        # TeX Live 2026 snapshot. Review annually and verify the PDF build before bumping.
+        docker_image: ghcr.io/xu-cheng/texlive-full:20261001
         working_directory: docs/_build/latex
         root_file: "mystparser.tex"
         # https://github.com/marketplace/actions/github-action-for-latex#it-fails-due-to-xindy-cannot-be-found
         pre_compile: |
+          export XINDYOPTS="-L english -C utf8  -M sphinx.xdy"
           ln -sf /opt/texlive/texdir/texmf-dist/scripts/xindy/xindy.pl /opt/texlive/texdir/bin/x86_64-linuxmusl/xindy
           ln -sf /opt/texlive/texdir/texmf-dist/scripts/xindy/texindy.pl /opt/texlive/texdir/bin/x86_64-linuxmusl/texindy
           wget https://sourceforge.net/projects/xindy/files/xindy-source-components/2.4/xindy-kernel-3.0.tar.gz
@@ -71,5 +74,3 @@ jobs:
           make
           cp -f xindy.mem /opt/texlive/texdir/bin/x86_64-linuxmusl/
           cd ../../
-      env:
-        XINDYOPTS: -L english -C utf8  -M sphinx.xdy
