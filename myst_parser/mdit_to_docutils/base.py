@@ -1887,13 +1887,38 @@ class DocutilsRenderer(RendererProtocol):
         newdoc["source"] = self.document["source"]
         newdoc.settings = self.document.settings
         newdoc.reporter = self.reporter
+        newdoc.ids.update(self.document.ids)
+        newdoc.id_counter.update(self.document.id_counter)
         # pad the line numbers artificially so they offset with the fence block
         pseudosource = ("\n" * token_line(token)) + token.content
         # actually parse the rst into our document
         MockRSTParser().parse(pseudosource, newdoc)
-        for node in newdoc:
+        self.document.id_counter.update(newdoc.id_counter)
+        for node in list(findall(newdoc)(nodes.Element)):
+            if node is newdoc:
+                continue
             if node["names"]:
-                self.document.note_explicit_target(node, node)
+                explicit_names = [
+                    name for name in node["names"] if newdoc.nametypes.get(name)
+                ]
+                implicit_names = [
+                    name for name in node["names"] if not newdoc.nametypes.get(name)
+                ]
+                if explicit_names and not implicit_names:
+                    self.document.note_explicit_target(node, node)
+                elif implicit_names and not explicit_names:
+                    self.document.note_implicit_target(node, node)
+                else:
+                    node["names"] = explicit_names
+                    try:
+                        self.document.note_explicit_target(node, node)
+                        kept_explicit = list(node["names"])
+                        node["names"] = implicit_names
+                        self.document.note_implicit_target(node, node)
+                    finally:
+                        node["names"] = kept_explicit + node["names"]
+            elif node["ids"]:
+                self.document.set_id(node)
         self.current_node.extend(newdoc.children)
 
     def render_directive(
