@@ -1253,3 +1253,42 @@ def test_math_inline_double_latex_no_blank_lines():
     )
     assert "\\begin{align*}" in output
     assert_no_blank_line_in_math_env(output)
+
+
+def test_eval_rst_target_nametypes_and_ids():
+    """``{eval-rst}`` preserves implicit vs explicit target types and avoids ID collisions (#829)."""
+    source = dedent(
+        """\
+        # Introduction
+
+        ```{eval-rst}
+        Introduction
+        ============
+
+        .. _nested-explicit:
+
+        More
+        ----
+
+        .. _top-explicit:
+
+        Explicit Section
+        ================
+        ```
+        """
+    )
+    warning_stream = io.StringIO()
+    document = publish_doctree(
+        source=source,
+        parser=Parser(),
+        settings_overrides={"warning_stream": warning_stream},
+    )
+    assert warning_stream.getvalue() == ""
+    assert document.nametypes["introduction"] is False
+    assert document.nametypes["more"] is False
+    assert document.nametypes["explicit section"] is False
+    assert document.nametypes["nested-explicit"] is True
+    assert document.nametypes["top-explicit"] is True
+    sections = list(document.findall(nodes.section))
+    # Markdown heading and eval-rst heading with the same title receive distinct IDs
+    assert len({sec["ids"][0] for sec in sections}) == len(sections)

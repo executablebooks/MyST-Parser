@@ -946,3 +946,71 @@ def test_setup_sphinx_twice(app, status, warning, extensions):
     warnings = warning.getvalue().strip()
     assert warnings == ""
     assert "index" in app.env.found_docs
+
+
+def test_eval_rst_automodule_docstring_headings_no_duplicate_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Implicit headings inside ``{eval-rst}`` (e.g. ``automodule`` docstrings) are not
+    promoted to explicit global labels, while explicit ``.. _label:`` targets still resolve (#829).
+    """
+    import io
+
+    from sphinx.application import Sphinx
+
+    pkg = tmp_path / "myproj"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf8")
+    for mod in ("foo", "bar"):
+        (pkg / f"{mod}.py").write_text(
+            f'"""The {mod} module.\n\nIntroduction\n============\n\n'
+            'Details.\n\nMore\n----\n\nSubdetails.\n"""\n',
+            encoding="utf8",
+        )
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    srcdir = tmp_path / "docs"
+    srcdir.mkdir()
+    (srcdir / "conf.py").write_text(
+        'extensions = ["myst_parser", "sphinx.ext.autodoc"]\n',
+        encoding="utf8",
+    )
+    (srcdir / "index.md").write_text(
+        "# Index\n\n```{toctree}\nfoo\nbar\n```\n\n"
+        "See {ref}`Foo module <foo-explicit>` and {ref}`foo-nested`.\n",
+        encoding="utf8",
+    )
+    (srcdir / "foo.md").write_text(
+        "# myproj.foo\n\n```{eval-rst}\n.. _foo-explicit:\n\n"
+        ".. automodule:: myproj.foo\n\n"
+        "   .. _foo-nested:\n\n"
+        "   Notes\n   -----\n\n   Extra.\n```\n",
+        encoding="utf8",
+    )
+    (srcdir / "bar.md").write_text(
+        "# myproj.bar\n\n```{eval-rst}\n.. automodule:: myproj.bar\n```\n",
+        encoding="utf8",
+    )
+
+    status = io.StringIO()
+    warning = io.StringIO()
+    app = Sphinx(
+        srcdir=str(srcdir),
+        confdir=str(srcdir),
+        outdir=str(tmp_path / "out"),
+        doctreedir=str(tmp_path / "doctrees"),
+        buildername="html",
+        status=status,
+        warning=warning,
+        freshenv=True,
+    )
+    app.build()
+
+    assert "build succeeded" in status.getvalue()
+    assert warning.getvalue().strip() == ""
+    std_labels = app.env.domaindata["std"]["labels"]
+    assert "introduction" not in std_labels
+    assert "more" not in std_labels
+    assert "foo-nested" in std_labels
+    index_html = (tmp_path / "out" / "index.html").read_text(encoding="utf8")
+    assert 'href="foo.html#foo-nested"' in index_html
