@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### 🐛 Bug Fixes
+
+- 🐛 Give table cells inside a directive (e.g. `{note}` or sphinx-design's `{tab-item}`) a `source` and `line`, so that they are extracted by the Sphinx `gettext` builder (see [sphinx-design#234](https://github.com/executablebooks/sphinx-design/issues/234)); `.pot` line numbers for table rows are now the row's own line, rather than the table's first line
+
 ## 5.2.0 - 2026-11-10
 
 Heading anchors are now stable and documented:
