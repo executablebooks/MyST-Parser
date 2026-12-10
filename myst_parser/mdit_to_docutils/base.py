@@ -1577,6 +1577,10 @@ class DocutilsRenderer(RendererProtocol):
                 para = nodes.paragraph(
                     child.children[0].content if child.children else ""
                 )
+                # set source/line explicitly: nodes within a directive don't
+                # inherit them, and Sphinx's gettext skips nodes without a source
+                self.add_line_and_source_path(entry, token)
+                self.add_line_and_source_path(para, token)
                 style = child.attrGet("style")  # i.e. the alignment when using e.g. :--
                 if style and style in (
                     "text-align:left",
