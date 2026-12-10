@@ -52,7 +52,7 @@ msgstr ""
 msgid "**bold** text 9"
 msgstr ""
 
-#: ../../index.md:20
+#: ../../index.md:22
 msgid "**bold** text 10"
 msgstr ""
 
