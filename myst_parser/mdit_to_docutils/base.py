@@ -1894,6 +1894,10 @@ class DocutilsRenderer(RendererProtocol):
         for node in newdoc:
             if node["names"]:
                 self.document.note_explicit_target(node, node)
+        for child in newdoc.children:
+            for descendant in child.findall():
+                if getattr(descendant, "_document", None) is newdoc:
+                    descendant.document = self.document
         self.current_node.extend(newdoc.children)
 
     def render_directive(
