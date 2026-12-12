@@ -7,9 +7,11 @@ This page serves as a reference for the syntax that makes of MyST Markdown.
 For more description and explanation of MyST syntax, see the [syntax guide](typography.md).
 :::
 
-## Block (Multi-line) Tokens
+(block-multi-line-tokens)=
+## Block Tokens
 
-Block tokens span multiple lines of content. They are broken down into two sections:
+Block tokens define the structure of a document.
+A block can occupy a single line, such as a target, or several lines, such as a list.
 
 - {ref}`extended-block-tokens` contains *extra* tokens that are not in CommonMark.
 - {ref}`commonmark-block-tokens` contains CommonMark tokens that also work, for reference.
@@ -46,6 +48,13 @@ we have shown equivalent rST syntax for many MyST markdown features below.
     content
     ```
     ````
+* - Target
+  - Place a target on its own line before the element you want to reference.
+    See {ref}`syntax/targets`.
+  - ```md
+    (target)=
+    ## Heading
+    ```
 * - Math
   - `$$` characters wrapping multi-line math, or even direct [amsmath](https://ctan.org/pkg/amsmath) LaTeX equations (optional).
   See {ref}`syntax/math` for more information.
@@ -157,8 +166,8 @@ we have shown equivalent rST syntax for many MyST markdown features below.
 
 ## Span (Inline) Tokens
 
-Span (or inline) tokens are defined on a single line of content. They are broken down into two
-sections below:
+Inline tokens occur within a block, such as a paragraph or heading.
+Some inline tokens, such as code spans, can cross a line break.
 
 - {ref}`extended-span-tokens` contains *extra* tokens that are not in CommonMark.
 - {ref}`commonmark-span-tokens` contains CommonMark tokens that also work, for reference.
@@ -177,12 +186,6 @@ sections below:
   - See {ref}`syntax/roles` for more information.
   - ```md
     {rolename}`interpreted text`
-    ```
-* - Target
-  - Precedes element to target, e.g. header. See
-  {ref}`syntax/targets` for more information.
-  - ```md
-    (target)=
     ```
 * - Math
   - `$` enclosed math. See
