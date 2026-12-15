@@ -1253,3 +1253,35 @@ def test_math_inline_double_latex_no_blank_lines():
     )
     assert "\\begin{align*}" in output
     assert_no_blank_line_in_math_env(output)
+
+
+def test_eval_rst_nodes_reference_real_document():
+    """Nested nodes parsed inside ``{eval-rst}`` must reference the real document.
+
+    Previously, only direct children moved from the temporary document had their
+    ``document`` updated by ``Element.extend()``, leaving deeper descendants
+    pointing at the temporary document and its shared ``settings`` (#1241).
+    """
+    source = dedent(
+        """\
+        ```{eval-rst}
+        * First item
+
+          Paragraph with *emphasis* and ``literal``.
+
+        * Second item
+
+          .. note::
+
+             Nested directive content.
+        ```
+        """
+    )
+    document = publish_doctree(source, parser=Parser())
+
+    list_items = list(document.findall(nodes.list_item))
+    assert len(list_items) == 2
+    for node in document.findall():
+        assert node.document is document
+        raw_doc = getattr(node, "_document", None)
+        assert raw_doc is None or raw_doc is document
