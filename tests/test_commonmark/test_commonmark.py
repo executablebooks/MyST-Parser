@@ -6,6 +6,7 @@ import json
 import os
 
 import pytest
+from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
 
 from myst_parser.config.main import MdParserConfig
@@ -42,4 +43,12 @@ def test_commonmark(entry):
             "<blockquote></blockquote>", "<blockquote>\n</blockquote>"
         )
 
-    assert output == entry["html"]
+    expected = entry["html"]
+    if entry["example"] == 623 and (
+        MarkdownIt("commonmark").renderInline("<!-- a--->") == "<!-- a--->"
+    ):
+        # CommonMark 0.31.2 allows the text of an HTML comment to end with "-",
+        # and markdown-it-py's comment grammar follows it from v4.4.0
+        expected = expected.replace("&lt;!-- foo---&gt;", "<!-- foo--->")
+
+    assert output == expected
