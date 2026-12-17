@@ -20,8 +20,6 @@ updates:
       prefix: ⬆️
     schedule:
       interval: monthly
-    # only widen an upper bound; never raise a lower bound
-    versioning-strategy: widen
     groups:
       python-deps:
         patterns: ["*"]
