@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from docutils import nodes
 from sphinx.util.console import strip_colors
 
 SOURCE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "sourcedirs"))
@@ -669,10 +670,55 @@ def test_translated_local_id(
     """
     app.build()
     assert "build succeeded" in status.getvalue()  # Build succeeded
-    assert warning.getvalue().strip() == ""
+    # only the genuinely missing anchor warns
+    warnings = warning.getvalue().strip().splitlines()
+    assert len(warnings) == 1, warnings
+    assert "local id not found in doc 'other': 'nope'" in warnings[0]
     # and the local id still resolves to the right anchor
     output = get_sphinx_app_output(app, filename="index.html", buildername="html")
     assert "other.html#beta" in output
+
+
+@pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_slugs"),
+    freshenv=True,
+    confoverrides={"language": "fr", "gettext_compact": False, "locale_dirs": ["."]},
+)
+def test_translated_page_extension(app, get_sphinx_app_output):
+    """A translated snippet is parsed with its page's front-matter config.
+
+    ``other.md`` enables ``dollarmath`` in its front matter,
+    so the math in its translated paragraphs must be rendered, not left as ``$x^2$``,
+    also after a file included with a ``:parser:`` option,
+    whose own (global) config must not replace the page's.
+    """
+    app.build()
+    output = get_sphinx_app_output(app, filename="other.html", buildername="html")
+    assert "Maths" in output
+    assert "Aussi" in output
+    assert "$x^2$" not in output
+    assert "$y$" not in output
+    assert '<span class="math notranslate nohighlight">\\(x^2\\)</span>' in output
+    assert '<span class="math notranslate nohighlight">\\(y\\)</span>' in output
+
+
+@pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_slugs"),
+    freshenv=True,
+    confoverrides={"language": "fr", "gettext_compact": False, "locale_dirs": ["."]},
+)
+def test_translated_page_footnote_transition(app):
+    """A translated snippet does not reset its page's ``footnote_transition``.
+
+    ``other.md`` sets ``footnote_transition: false`` in its front matter,
+    so no transition is added before its (translated) footnotes.
+    """
+    app.build()
+    doctree = app.env.get_doctree("other")
+    assert "Une note." in doctree.astext()
+    assert not list(doctree.findall(nodes.transition))
 
 
 @pytest.mark.sphinx(

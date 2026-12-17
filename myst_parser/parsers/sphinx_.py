@@ -70,20 +70,44 @@ class MystParser(SphinxParser):
 
         """
         # get the global config
-        config: MdParserConfig = document.settings.env.myst_config
+        env = document.settings.env
+        global_config: MdParserConfig = env.myst_config
+        config = global_config
 
-        # update the global config with the file-level config
-        try:
-            topmatter = read_topmatter(inputstring)
-        except TopmatterReadError:
-            pass  # this will be reported during the render
+        # sphinx's ``Locale`` transform parses each translated message as a
+        # separate snippet, whose source ends with ":<translated>" and which
+        # shares the settings of its page, but not the page's front matter
+        is_translation = str(document["source"]).endswith(":<translated>")
+
+        if is_translation:
+            # parse the snippet with its page's file-level config, if any
+            page_config = getattr(document.settings, "myst_page_config", None)
+            if page_config is not None and page_config[0] == env.docname:
+                config = page_config[1]
         else:
-            if topmatter:
-                warning = lambda wtype, msg: create_warning(  # noqa: E731
-                    document, msg, wtype, line=1, append_to=document
-                )
-                config = merge_file_level(config, topmatter, warning)
+            # update the global config with the file-level config
+            try:
+                topmatter = read_topmatter(inputstring)
+            except TopmatterReadError:
+                pass  # this will be reported during the render
+            else:
+                if topmatter:
+                    warning = lambda wtype, msg: create_warning(  # noqa: E731
+                        document, msg, wtype, line=1, append_to=document
+                    )
+                    config = merge_file_level(config, topmatter, warning)
 
         parser = create_md_parser(config, SphinxRenderer)
         parser.options["document"] = document
         parser.render(inputstring)
+
+        if not is_translation:
+            # stored after the render, so that a file parsed during it
+            # (an ``include`` with a ``:parser:`` option) cannot replace it;
+            # with its docname, since the settings may be shared by documents
+            # that another parser reads (e.g. myst-nb notebooks);
+            # and only when it is not the global config,
+            # since the settings are pickled with the doctree
+            document.settings.myst_page_config = (
+                None if config is global_config else (env.docname, config)
+            )
