@@ -34,6 +34,7 @@ def normalize_doctree_xml():
                 "linenos",
                 "multi_line_parameter_list",
                 "multi_line_trailing_comma",
+                "myst_link_uri",
                 "no-contents-entry",
                 "no-index",
                 "no-index-entry",

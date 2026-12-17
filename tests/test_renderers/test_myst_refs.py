@@ -1,6 +1,7 @@
 import sys
 
 import pytest
+from bs4 import BeautifulSoup
 from docutils import nodes
 from sphinx.util.console import strip_colors
 from sphinx_pytest.plugin import CreateDoctree
@@ -280,6 +281,162 @@ def test_doc_with_missing_target_link_text(sphinx_doctree: CreateDoctree):
     assert ref.astext() == "missing-id", ref.pformat()
     # (the test builder gives documents an empty uri, so only the fragment shows)
     assert ref["refuri"].endswith("#missing-id"), ref.attributes
+
+
+def test_unresolved_target_degrades_to_external_link(sphinx_doctree: CreateDoctree):
+    """`[text](missing.md)` warns once and degrades to an external link.
+
+    Regression test: unresolved references were emitted with a ``refid``,
+    which HTML writers render as a local fragment link
+    (``href="#missing.md"``); the documented fallback is an external link
+    that keeps the authored destination.
+    """
+    from docutils import nodes as docutils_nodes
+
+    sphinx_doctree.set_conf({"extensions": ["myst_parser"]})
+    result = sphinx_doctree("# Index\n\n[broken](missing.md)\n", "index.md")
+    doctree = result.get_resolved_doctree("index")
+    warnings = [line for line in result.warnings.splitlines() if line.strip()]
+    assert len(warnings) == 1, result.warnings
+    assert "'myst' cross-reference target not found: 'missing.md'" in warnings[0]
+    assert "[myst.xref_missing]" in warnings[0]
+    ref = next(doctree.findall(docutils_nodes.reference))
+    assert not ref.get("refid"), ref.attributes
+    assert ref.get("refuri") == "missing.md", ref.attributes
+    assert ref.astext() == "broken", ref.pformat()
+
+
+@pytest.mark.parametrize(
+    "link,attribute,value",
+    [
+        # a path destination keeps the destination as written
+        ("[api](other.html#foo)", "refuri", "other.html#foo"),
+        ("[dir](sub/page)", "refuri", "sub/page"),
+        ("[sp](<a missing.md>)", "refuri", "a%20missing.md"),
+        # a `#` destination links to that id in the page, as before
+        ("[a](#unknown)", "refid", "unknown"),
+        ("[a](project:#unknown)", "refid", "unknown"),
+        # the name of an id in this page (the section) links to it, as before
+        ("[a](my-heading)", "refid", "my-heading"),
+        # it is compared as written: the heading anchor `café` is an id in the page
+        ("[a](café)", "refid", "caf%C3%A9"),
+        # percent-encoded schemes that are not allowed in a link are decoded
+        # by this point, so they stay an (inert) link to an id
+        ("[a](%6Aavascript:alert(1))", "refid", "javascript:alert(1)"),
+        ("[a](%76bscript:msgbox(1))", "refid", "vbscript:msgbox(1)"),
+        ("[a](%66ile:///etc/passwd)", "refid", "file:///etc/passwd"),
+        ("[a](%64ata:text/html,hi)", "refid", "data:text/html,hi"),
+    ],
+)
+def test_unresolved_target_fallback(
+    link: str, attribute: str, value: str, sphinx_doctree: CreateDoctree
+):
+    """An unresolved link warns, and then:
+    a path keeps its destination as the link,
+    while a `#` destination, the name of an id in the page,
+    or a destination with a disallowed scheme links to an id in the page.
+    """
+    sphinx_doctree.set_conf({"extensions": ["myst_parser"], "myst_heading_anchors": 2})
+    result = sphinx_doctree(f"# My heading\n\n{link}\n\n## Café\n", "index.md")
+    doctree = result.get_resolved_doctree("index")
+    assert "[myst.xref_missing]" in result.warnings, result.warnings
+    [ref] = doctree.findall(nodes.reference)
+    other = "refid" if attribute == "refuri" else "refuri"
+    assert ref.get(attribute) == value, ref.attributes
+    assert other not in ref.attributes, ref.attributes
+
+
+@pytest.mark.parametrize("builder", ["html", "singlehtml", "latex"])
+def test_unresolved_target_fallback_per_builder(make_app, tmp_path, builder: str):
+    """The fallback is the same for builders that resolve references
+    in a copy of the doctree (singlehtml and latex):
+    a path keeps its destination, the name of an id in the page links to it.
+    """
+    srcdir = tmp_path / "src"
+    srcdir.mkdir()
+    srcdir.joinpath("conf.py").write_text(
+        'extensions = ["myst_parser"]\n', encoding="utf8"
+    )
+    srcdir.joinpath("index.md").write_text(
+        "# Index\n\n[z](my-heading) [b](b1.md)\n\n## My heading\n", encoding="utf8"
+    )
+    app = make_app(builder, srcdir=srcdir)
+    app.build()
+    assert app.warning.getvalue().count("[myst.xref_missing]") == 2
+    if builder == "latex":
+        [tex] = app.outdir.glob("*.tex")
+        output = tex.read_text(encoding="utf8")
+        assert r"\hyperref[\detokenize{index:my-heading}]" in output, output
+        assert r"\sphinxhref{b1.md}" in output, output
+    else:
+        soup = BeautifulSoup(
+            (app.outdir / "index.html").read_text(encoding="utf8"), "html.parser"
+        )
+        hrefs = {a.get_text(): a["href"] for a in soup.find_all("a")}
+        assert hrefs["z"] == "#my-heading", hrefs
+        assert hrefs["b"] == "b1.md", hrefs
+
+
+_IDS_CONF = """\
+from docutils import nodes
+from docutils.parsers.rst import Directive
+
+
+class Unregistered(Directive):
+    def run(self):
+        # an id set on a node, but not registered with the document
+        return [nodes.container("", nodes.paragraph(text="x"), ids=["unreg-id"])]
+
+
+def add_late_id(app, doctree):
+    # an id added after the document is parsed
+    if app.env.docname == "index":
+        para = nodes.paragraph(text="late")
+        para["ids"].append("late-id")
+        doctree.ids["late-id"] = para
+        doctree.append(para)
+
+
+def setup(app):
+    app.add_directive("unregistered", Unregistered)
+    app.connect("doctree-read", add_late_id)
+
+
+extensions = ["myst_parser"]
+"""
+
+
+@pytest.mark.parametrize("builder", ["html", "singlehtml"])
+def test_unresolved_target_fallback_to_ids_in_output(make_app, tmp_path, builder: str):
+    """The name of any id in the page being written keeps linking to it:
+    an id added after parsing, an id that is not registered with the document,
+    and (in singlehtml, where all documents are one page) an id in another document.
+    """
+    srcdir = tmp_path / "src"
+    srcdir.mkdir()
+    srcdir.joinpath("conf.py").write_text(_IDS_CONF, encoding="utf8")
+    srcdir.joinpath("index.md").write_text(
+        "# Index\n\n[late](late-id) [unreg](unreg-id) [xdoc](other-heading)\n\n"
+        "```{unregistered}\n```\n\n```{toctree}\nother\n```\n",
+        encoding="utf8",
+    )
+    srcdir.joinpath("other.md").write_text(
+        "# Other\n\n## Other heading\n", encoding="utf8"
+    )
+    app = make_app(builder, srcdir=srcdir)
+    app.build()
+    assert app.warning.getvalue().count("[myst.xref_missing]") == 3
+    soup = BeautifulSoup(
+        (app.outdir / "index.html").read_text(encoding="utf8"), "html.parser"
+    )
+    hrefs = {a.get_text(): a["href"] for a in soup.find_all("a")}
+    assert hrefs["late"] == "#late-id", hrefs
+    assert hrefs["unreg"] == "#unreg-id", hrefs
+    if builder == "singlehtml":
+        assert hrefs["xdoc"] == "#other-heading", hrefs
+    else:
+        # the id is in another page, so this link is broken either way
+        assert hrefs["xdoc"] == "other-heading", hrefs
 
 
 @pytest.mark.parametrize(

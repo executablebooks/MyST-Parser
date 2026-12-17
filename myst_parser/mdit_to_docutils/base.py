@@ -261,6 +261,11 @@ class DocutilsRenderer(RendererProtocol):
 
     def _render_initialise(self) -> None:
         """Initialise the render of the document."""
+        if str(self.document["source"]).endswith(":<translated>"):
+            # a sphinx translation snippet is spliced into its page, which has
+            # the meta nodes already (and sphinx discards a snippet whose
+            # first node is not the translated one)
+            return
         self.current_node.extend(
             html_meta_to_nodes(
                 self.md_config.html_meta,
@@ -273,9 +278,14 @@ class DocutilsRenderer(RendererProtocol):
     def _render_finalise(self) -> None:
         """Finalise the render of the document."""
 
+        # when sphinx parses a translation snippet (``_publish_msgstr``),
+        # the document source ends with ":<translated>";
+        # such a snippet must not overwrite the page's own metadata
+        is_translated = str(self.document["source"]).endswith(":<translated>")
+
         # save for later reference resolution
         self.document.myst_slugs = self._heading_slugs
-        if self._heading_slugs and self.sphinx_env:
+        if self._heading_slugs and self.sphinx_env and not is_translated:
             self.sphinx_env.metadata[self.sphinx_env.docname]["myst_slugs"] = (
                 self._heading_slugs
             )
@@ -305,7 +315,7 @@ class DocutilsRenderer(RendererProtocol):
         wordcount_metadata = self.md_env.get("wordcount", {})
         if wordcount_metadata:
             # save the wordcount to the sphinx BuildEnvironment metadata
-            if self.sphinx_env is not None:
+            if self.sphinx_env is not None and not is_translated:
                 meta = self.sphinx_env.metadata.setdefault(self.sphinx_env.docname, {})
                 meta["wordcount"] = wordcount_metadata
 
@@ -1574,12 +1584,17 @@ class DocutilsRenderer(RendererProtocol):
 
     def render_table_row(self, token: SyntaxTreeNode) -> None:
         row = nodes.row()
+        # set source/line explicitly: nodes within a directive don't
+        # inherit them, and Sphinx's gettext skips nodes without a source
+        self.add_line_and_source_path(row, token)
         with self.current_node_context(row, append=True):
             for child in token.children or []:
                 entry = nodes.entry()
                 para = nodes.paragraph(
                     child.children[0].content if child.children else ""
                 )
+                self.add_line_and_source_path(entry, token)
+                self.add_line_and_source_path(para, token)
                 style = child.attrGet("style")  # i.e. the alignment when using e.g. :--
                 if style and style in (
                     "text-align:left",
@@ -1913,6 +1928,9 @@ class DocutilsRenderer(RendererProtocol):
             for descendant in child.findall():
                 if getattr(descendant, "_document", None) is newdoc:
                     descendant.document = self.document
+        # Docutils resolves named hyperlinks using the host document's refnames.
+        for name, references in newdoc.refnames.items():
+            self.document.refnames.setdefault(name, []).extend(references)
         self.current_node.extend(newdoc.children)
 
     def render_directive(

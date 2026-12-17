@@ -52,6 +52,55 @@ def test_parser():
     )
 
 
+def test_eval_rst_named_external_links() -> None:
+    """Both table cells resolve their named reference to the external URL."""
+    source = """```{eval-rst}
+======  ======
+First   Second
+======  ======
+guide_  guide_
+======  ======
+
+.. _guide: https://example.org/guide
+```
+"""
+    document = publish_doctree(source, parser=Parser())
+    table = next(document.findall(nodes.table))
+    assert [ref.get("refuri") for ref in table.findall(nodes.reference)] == [
+        "https://example.org/guide",
+        "https://example.org/guide",
+    ]
+
+
+def test_eval_rst_named_links_across_blocks_and_nested_targets() -> None:
+    """A name used in several blocks, and a target nested in a directive, resolve.
+
+    Every block's references must be kept (not only the last block's),
+    and a target that is not at the top level of its block was an
+    'Unknown target name' error.
+    """
+    source = """```{eval-rst}
+guide_ and inner_
+```
+
+```{eval-rst}
+guide_
+
+.. _guide: https://example.org/guide
+
+.. note::
+
+   .. _inner: https://example.org/inner
+```
+"""
+    document = publish_doctree(source, parser=Parser())
+    assert [ref.get("refuri") for ref in document.findall(nodes.reference)] == [
+        "https://example.org/guide",
+        "https://example.org/inner",
+        "https://example.org/guide",
+    ]
+
+
 def test_parsed_literal_preserves_line_edge_whitespace():
     """Line-edge whitespace survives inline parsing in parsed literals."""
     source = "\n".join(
@@ -1285,3 +1334,45 @@ def test_eval_rst_nodes_reference_real_document():
         assert node.document is document
         raw_doc = getattr(node, "_document", None)
         assert raw_doc is None or raw_doc is document
+
+
+@pytest.mark.parametrize(
+    ("source", "row_lines"),
+    [
+        pytest.param("{table}", [1, 3, 4], id="top-level"),
+        pytest.param("```{{note}}\n{table}\n```\n", [2, 4, 5], id="directive"),
+        pytest.param(
+            "````{{note}}\n```{{note}}\n{table}\n```\n````\n",
+            [3, 5, 6],
+            id="nested-directive",
+        ),
+        pytest.param("- item\n\n  {indented}", [3, 5, 6], id="list-item"),
+    ],
+)
+def test_table_source_and_line(source: str, row_lines: list[int]) -> None:
+    """Table rows, cells and cell paragraphs carry ``source`` and their own ``line``.
+
+    Inside a directive they do not inherit them from a parent,
+    and Sphinx's gettext builder skips text elements without a ``source``,
+    so table cells inside e.g. ``{note}`` or ``{tab-item}`` were missing from
+    ``.pot`` files (sphinx-design#234).
+    """
+    table = "| a | b |\n|---|---|\n| c | d |\n| e | f |"
+    source = source.format(table=table, indented=table.replace("\n", "\n  "))
+    doctree = publish_doctree(source, parser=Parser())
+    rows = list(doctree.findall(nodes.row))
+    assert [(row.source, row.line) for row in rows] == [
+        ("<string>", line) for line in row_lines
+    ]
+    cells = [
+        (para.astext(), entry.source, entry.line, para.source, para.line)
+        for row in rows
+        for entry in row.findall(nodes.entry)
+        for para in entry.findall(nodes.paragraph)
+    ]
+    assert cells == [
+        (text, "<string>", line, "<string>", line)
+        for text, line in zip(
+            "abcdef", [line for line in row_lines for _ in range(2)], strict=True
+        )
+    ]
