@@ -13,12 +13,19 @@ def modify_toml(content: str) -> str:
     # change name of package
     doc["project"]["name"] = "myst-docutils"
 
-    # move the dependency on sphinx to an extra (docutils stays a dependency)
+    # move the dependency on sphinx to an extra;
+    # docutils stays a dependency, but with only its lower bound,
+    # so that new (and pre-release) docutils versions stay installable
     dependencies = []
     sphinx_extra = []
     for dep in doc["project"]["dependencies"]:
         if dep.startswith("sphinx"):
             sphinx_extra.append(dep)
+        elif dep.startswith("docutils"):
+            lower = dep.split(",")[0]
+            if not lower.startswith("docutils>="):
+                raise ValueError(f"expected a lower bound first: {dep!r}")
+            dependencies.append(lower)
         else:
             dependencies.append(dep)
     doc["project"]["dependencies"] = dependencies
