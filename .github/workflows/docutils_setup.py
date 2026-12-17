@@ -13,11 +13,11 @@ def modify_toml(content: str) -> str:
     # change name of package
     doc["project"]["name"] = "myst-docutils"
 
-    # move dependency on docutils and sphinx to extra
+    # move the dependency on sphinx to an extra (docutils stays a dependency)
     dependencies = []
     sphinx_extra = []
     for dep in doc["project"]["dependencies"]:
-        if dep.startswith(("docutils", "sphinx")):
+        if dep.startswith("sphinx"):
             sphinx_extra.append(dep)
         else:
             dependencies.append(dep)
