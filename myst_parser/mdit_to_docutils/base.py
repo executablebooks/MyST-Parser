@@ -183,6 +183,8 @@ class DocutilsRenderer(RendererProtocol):
         }
         # mapping of section slug to (line, id, implicit_text)
         self._heading_slugs: dict[str, tuple[int | None, str, str]] = {}
+        # the next ``-N`` suffix to try for each slug base (see ``unique_slug``)
+        self._heading_slug_suffixes: dict[str, int] = {}
 
     @property
     def sphinx_env(self) -> BuildEnvironment | None:
@@ -259,6 +261,11 @@ class DocutilsRenderer(RendererProtocol):
 
     def _render_initialise(self) -> None:
         """Initialise the render of the document."""
+        if str(self.document["source"]).endswith(":<translated>"):
+            # a sphinx translation snippet is spliced into its page, which has
+            # the meta nodes already (and sphinx discards a snippet whose
+            # first node is not the translated one)
+            return
         self.current_node.extend(
             html_meta_to_nodes(
                 self.md_config.html_meta,
@@ -271,9 +278,14 @@ class DocutilsRenderer(RendererProtocol):
     def _render_finalise(self) -> None:
         """Finalise the render of the document."""
 
+        # when sphinx parses a translation snippet (``_publish_msgstr``),
+        # the document source ends with ":<translated>";
+        # such a snippet must not overwrite the page's own metadata
+        is_translated = str(self.document["source"]).endswith(":<translated>")
+
         # save for later reference resolution
         self.document.myst_slugs = self._heading_slugs
-        if self._heading_slugs and self.sphinx_env:
+        if self._heading_slugs and self.sphinx_env and not is_translated:
             self.sphinx_env.metadata[self.sphinx_env.docname]["myst_slugs"] = (
                 self._heading_slugs
             )
@@ -303,7 +315,7 @@ class DocutilsRenderer(RendererProtocol):
         wordcount_metadata = self.md_env.get("wordcount", {})
         if wordcount_metadata:
             # save the wordcount to the sphinx BuildEnvironment metadata
-            if self.sphinx_env is not None:
+            if self.sphinx_env is not None and not is_translated:
                 meta = self.sphinx_env.metadata.setdefault(self.sphinx_env.docname, {})
                 meta["wordcount"] = wordcount_metadata
 
@@ -916,6 +928,7 @@ class DocutilsRenderer(RendererProtocol):
                 token,
                 self._heading_slugs,
                 self.md_config.heading_slug_func,
+                next_suffix=self._heading_slug_suffixes,
             )
         except Exception as error:
             self.create_warning(
@@ -2302,8 +2315,13 @@ def compute_unique_slug(
     token_tree: SyntaxTreeNode,
     slugs: Container[str],
     slug_func: Callable[[str], str] | None = None,
+    *,
+    next_suffix: MutableMapping[str, int] | None = None,
 ) -> str:
-    """Compute the slug for a heading token, unique against existing slugs."""
+    """Compute the slug for a heading token, unique against existing slugs.
+
+    :param next_suffix: passed on to :func:`~myst_parser.slugs.unique_slug`.
+    """
     slug_func = github_slugify if slug_func is None else slug_func
     tokens = token_tree.to_tokens()
     inline_token = tokens[1]
@@ -2312,4 +2330,4 @@ def compute_unique_slug(
         for child in (inline_token.children or [])
         if child.type in ["text", "code_inline"]
     )
-    return unique_slug(slug_func(title), slugs)
+    return unique_slug(slug_func(title), slugs, next_suffix=next_suffix)
