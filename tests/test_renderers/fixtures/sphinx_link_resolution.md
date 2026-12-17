@@ -3,6 +3,7 @@
 [alt2](https://www.google.com)
 [](https://www.google.com)
 <https://www.google.com>
+<https://example.com?foo=bar&a=1>
 .
 <document source="<src>/index.md">
     <paragraph>
@@ -13,6 +14,9 @@
 
         <reference refuri="https://www.google.com">
             https://www.google.com
+
+        <reference refuri="https://example.com?foo=bar&a=1">
+            https://example.com?foo=bar&a=1
 .
 
 [missing] 
@@ -82,7 +86,7 @@
 .
 <document source="<src>/index.md">
     <target refid="target">
-    <section ids="test target" names="test target">
+    <section ids="target test" names="test target">
         <title>
             Test
         <paragraph>
@@ -115,7 +119,7 @@
         <title>
             Test
         <target refid="id1">
-        <section ids="other id1" names="other test">
+        <section ids="id1 other" names="other test">
             <title>
                 Other
             <paragraph>

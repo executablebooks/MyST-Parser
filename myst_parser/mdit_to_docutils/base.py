@@ -7,9 +7,17 @@ import json
 import os
 import posixpath
 import re
-from collections.abc import Callable, Iterable, Iterator, MutableMapping, Sequence
+from collections.abc import (
+    Callable,
+    Container,
+    Iterable,
+    Iterator,
+    MutableMapping,
+    Sequence,
+)
 from contextlib import contextmanager, suppress
 from datetime import date, datetime
+from pathlib import Path
 from types import ModuleType
 from typing import (
     TYPE_CHECKING,
@@ -25,13 +33,14 @@ from docutils.frontend import get_default_settings
 from docutils.languages import get_language
 from docutils.parsers.rst import Directive, DirectiveError, directives, roles
 from docutils.parsers.rst import Parser as RSTParser
+from docutils.parsers.rst.directives.body import ParsedLiteral
 from docutils.parsers.rst.directives.misc import Include
+from docutils.parsers.rst.directives.tables import RSTTable
 from docutils.parsers.rst.languages import get_language as get_language_rst
 from docutils.statemachine import StringList
 from docutils.utils import Reporter, SystemMessage, new_document
 from docutils.utils.code_analyzer import Lexer, LexerError, NumberLines
 from markdown_it import MarkdownIt
-from markdown_it.common.utils import escapeHtml
 from markdown_it.renderer import RendererProtocol
 from markdown_it.token import Token
 from markdown_it.tree import SyntaxTreeNode
@@ -40,14 +49,21 @@ from myst_parser import inventory
 from myst_parser._compat import findall
 from myst_parser.config.main import MdParserConfig, UrlSchemeType
 from myst_parser.mocking import (
+    _PRESERVE_LINE_EDGE_WHITESPACE,
     MockIncludeDirective,
     MockingError,
     MockInliner,
     MockRSTParser,
     MockState,
     MockStateMachine,
+    MockTableState,
 )
-from myst_parser.parsers.directives import MarkupError, parse_directive_text
+from myst_parser.parsers.directives import (
+    YAML_LOAD_ERRORS,
+    MarkupError,
+    parse_directive_text,
+)
+from myst_parser.slugs import github_slugify, unique_slug
 from myst_parser.warnings_ import MystWarnings, create_warning
 
 from .html_to_nodes import html_to_nodes
@@ -84,6 +100,28 @@ def token_line(token: SyntaxTreeNode, default: int | None = None) -> int:
     return token.map[0]  # type: ignore[index]
 
 
+def strip_blank_lines(text: str) -> str:
+    """Remove leading and trailing blank (whitespace-only) lines from ``text``.
+
+    The content of a ``$$`` math block includes the line breaks
+    that follow the opening ``$$`` and precede the closing ``$$``.
+    The rST ``math`` directive never has these
+    (docutils trims blank lines from directive content),
+    and the docutils LaTeX writer pastes the content verbatim
+    between ``\\begin{...}`` and ``\\end{...}``,
+    where a blank line ends the paragraph and pdflatex fails.
+    Only whole lines are removed,
+    so the indentation of the first non-blank line is kept.
+    """
+    lines = text.split("\n")
+    start, end = 0, len(lines)
+    while start < end and not lines[start].strip():
+        start += 1
+    while end > start and not lines[end - 1].strip():
+        end -= 1
+    return "\n".join(lines[start:end])
+
+
 class DocutilsRenderer(RendererProtocol):
     """A markdown-it-py renderer to populate (in-place) a `docutils.document` AST.
 
@@ -101,7 +139,7 @@ class DocutilsRenderer(RendererProtocol):
             if k.startswith("render_") and k != "render_children"
         }
         # these are lazy loaded, when needed
-        self._inventories: None | dict[str, inventory.InventoryType] = None
+        self._inventories: dict[str, inventory.InventoryType] | None = None
 
     def __getattr__(self, name: str):
         """Warn when the renderer has not been setup yet."""
@@ -240,6 +278,11 @@ class DocutilsRenderer(RendererProtocol):
                 self._heading_slugs
             )
 
+        # ensure this setting is set for the later slug-id transform
+        self.document.settings.myst_heading_anchors_html_ids = (
+            self.md_config.heading_anchors_html_ids
+        )
+
         # ensure these settings are set for later footnote transforms
         self.document.settings.myst_footnote_transition = (
             self.md_config.footnote_transition
@@ -284,7 +327,7 @@ class DocutilsRenderer(RendererProtocol):
         text: str,
         lineno: int,
         inline: bool = False,
-        temp_root_node: None | nodes.Element = None,
+        temp_root_node: nodes.Element | None = None,
         heading_offset: int = 0,
     ) -> None:
         """Render unparsed text (appending to the current node).
@@ -305,7 +348,9 @@ class DocutilsRenderer(RendererProtocol):
         if tokens and tokens[0].type == "front_matter":
             tokens.pop(0)
 
-        # update the line numbers
+        # update the line numbers,
+        # note the maps stay 0-based here;
+        # ``_render_tokens`` applies the final 0-based to 1-based conversion
         for token in tokens:
             if token.map:
                 token.map = [token.map[0] + lineno, token.map[1] + lineno]
@@ -358,6 +403,10 @@ class DocutilsRenderer(RendererProtocol):
         """Copy the line number and document source path to the docutils node."""
         with suppress(ValueError):
             node.line = token_line(token)
+            # keep the document's current_line in sync, so that docutils'
+            # ``Node.setup_child`` stamps sensible lines onto line-less
+            # children (such as ``Text`` nodes), rather than a stale value
+            self.document.current_line = node.line
         node.source = self.document["source"]
 
     def add_line_and_source_path_r(
@@ -408,7 +457,7 @@ class DocutilsRenderer(RendererProtocol):
                         value = converters[key](str(value))
                     except ValueError:
                         self.create_warning(
-                            f"Invalid {key!r} attribute value: {token.attrs[key]!r}",
+                            f"Invalid {key!r} attribute value: {value!r}",
                             MystWarnings.INVALID_ATTRIBUTE,
                             line=token_line(token, default=0),
                             append_to=node,
@@ -460,10 +509,13 @@ class DocutilsRenderer(RendererProtocol):
         result = ""
 
         for token in tokens or []:
-            if token.type == "text":
+            if token.type in {"text", "text_special", "section_ref"}:
+                # An escape or entity is a text_special token with no children.
+                # Its content is the character the alt text must keep
+                # (executablebooks/MyST-Parser#1210).
+                # A section reference is also a childless token,
+                # whose content is the reference as written (e.g. "§1.1").
                 result += token.content
-            # elif token.type == "image":
-            #     result += self.renderInlineAsText(token.children)
             else:
                 result += self.renderInlineAsText(token.children or [])
         return result
@@ -515,7 +567,40 @@ class DocutilsRenderer(RendererProtocol):
         self.copy_attributes(token, item_node, keys=("class", "id"))
         self.add_line_and_source_path(item_node, token)
         with self.current_node_context(item_node, append=True):
-            self.render_children(token)
+            # Handle built-in tasklist checkbox (markdown-it-py >= 4.1)
+            meta = token.meta or {}
+            if "checked" in meta:
+                checked = meta["checked"]
+                editable = self.md.options.get("tasklists_editable", False)
+                if editable:
+                    item_node["classes"].append("enabled")
+                checked_attr = 'checked="checked" ' if checked else ""
+                disabled_attr = "" if editable else 'disabled="disabled" '
+                checkbox_html = (
+                    f'<input class="task-list-item-checkbox" '
+                    f'{checked_attr}{disabled_attr}type="checkbox">'
+                )
+                self.render_children(token)
+                # The first child is always a paragraph: markdown-it-py emits
+                # paragraph_open/close for both tight and loose lists (tight
+                # lists mark them hidden, but we render them regardless).
+                # Tasklist items by definition start with `[ ]`/`[x]` text
+                # content, so a paragraph is always the first block child.
+                if item_node.children and isinstance(
+                    item_node.children[0], nodes.paragraph
+                ):
+                    item_node.children[0].insert(
+                        0, nodes.raw("", checkbox_html, format="html")
+                    )
+                else:
+                    self.create_warning(
+                        "Tasklist item has no leading paragraph for checkbox",
+                        MystWarnings.RENDER_METHOD,
+                        line=token_line(token, 0),
+                        append_to=self.current_node,
+                    )
+            else:
+                self.render_children(token)
 
     def render_em(self, token: SyntaxTreeNode) -> None:
         node = nodes.emphasis()
@@ -527,6 +612,12 @@ class DocutilsRenderer(RendererProtocol):
         self.current_node.append(nodes.Text("\n"))
 
     def render_hardbreak(self, token: SyntaxTreeNode) -> None:
+        if self.md_env.get(_PRESERVE_LINE_EDGE_WHITESPACE):
+            # inside a literal block (a parsed-literal), the line ending is
+            # already a line break in every writer, so a raw break beside it
+            # would draw a second one: an empty line in the listing
+            self.current_node.append(nodes.Text("\n"))
+            return
         self.current_node.append(nodes.raw("", "<br />\n", format="html"))
         self.current_node.append(nodes.raw("", "\\\\\n", format="latex"))
 
@@ -551,6 +642,30 @@ class DocutilsRenderer(RendererProtocol):
                         token_line(token, 0),
                         inline=True,
                     )
+
+    _alert_node_mapping: dict[str, type[nodes.Element]] = {
+        "NOTE": nodes.note,
+        "TIP": nodes.tip,
+        "IMPORTANT": nodes.important,
+        "WARNING": nodes.warning,
+        "CAUTION": nodes.caution,
+    }
+
+    def render_alert(self, token: SyntaxTreeNode) -> None:
+        """Render a GitHub-style alert as a docutils admonition."""
+        kind = token.info.upper() if token.info else ""
+        node_cls = self._alert_node_mapping.get(kind, nodes.admonition)
+        admonition = node_cls()
+        if node_cls is nodes.admonition:
+            # Generic admonition needs a title
+            title = nodes.title("", kind.capitalize())
+            admonition += title
+        self.add_line_and_source_path(admonition, token)
+        with self.current_node_context(admonition, append=True):
+            self.render_children(token)
+
+    def render_alert_title(self, token: SyntaxTreeNode) -> None:
+        """Skip the alert title — docutils admonitions generate their own."""
 
     def render_hr(self, token: SyntaxTreeNode) -> None:
         node = nodes.transition()
@@ -580,7 +695,7 @@ class DocutilsRenderer(RendererProtocol):
 
         hl_lines = parselinenos(emphasize_lines, num_lines)
         if any(i >= num_lines for i in hl_lines):
-            raise ValueError(f"out of range(1-{num_lines}")
+            raise ValueError(f"out of range(1-{num_lines})")
 
         return [x + 1 for x in hl_lines if x < num_lines]
 
@@ -772,8 +887,20 @@ class DocutilsRenderer(RendererProtocol):
         # TODO this is purely to mimic docutils, but maybe we don't need it?
         # (since we have the slugify logic below)
         name = nodes.fully_normalize_name(implicit_text)
-        node["names"].append(name)
-        self.document.note_implicit_target(node, node)
+        # Register only this new, implicit name.
+        # ``note_implicit_target`` re-registers *every* name already on the node,
+        # as an implicit one -- including an explicit ``{#id}`` name that
+        # ``copy_attributes`` has already added and registered. The node then
+        # collides with itself: docutils demotes the explicit name into
+        # ``dupnames`` while its name map still points here, so a later,
+        # genuine duplicate of that name raises
+        # ``ValueError: list.remove(x): x not in list``.
+        explicit_names = node["names"]
+        node["names"] = [name]
+        try:
+            self.document.note_implicit_target(node, node)
+        finally:
+            node["names"] = explicit_names + node["names"]
 
         if level > self.md_config.heading_anchors:
             return
@@ -798,7 +925,17 @@ class DocutilsRenderer(RendererProtocol):
                 append_to=self.current_node,
             )
         else:
+            if not slug:
+                # an empty slug (e.g. a punctuation-only title, or a
+                # non-Latin title under the docutils preset) means the
+                # heading gets no anchor; it also takes no part in
+                # deduplication, so a later empty slug is not suffixed -1
+                return
             node["slug"] = slug
+            # note: the slug is additionally emitted as a (secondary) HTML id
+            # by the `AddSlugIds` transform, which runs only after *all*
+            # docutils/sphinx id assignment, so that it cannot claim an id
+            # another element would otherwise receive
             self._heading_slugs[slug] = (node.line, node["ids"][0], implicit_text)
 
     def render_heading(self, token: SyntaxTreeNode) -> None:
@@ -899,7 +1036,7 @@ class DocutilsRenderer(RendererProtocol):
         return self.render_link_unknown(token)
 
     def render_link_url(
-        self, token: SyntaxTreeNode, conversion: None | UrlSchemeType = None
+        self, token: SyntaxTreeNode, conversion: UrlSchemeType | None = None
     ) -> None:
         """Render link token (including autolink and linkify),
         where the link has been identified as an external URL.
@@ -908,8 +1045,8 @@ class DocutilsRenderer(RendererProtocol):
         self.add_line_and_source_path(ref_node, token)
         attribute_keys = ["class", "id", "reftitle", "target", "rel"]
         if self.md_config.links_external_new_tab:
-            token.attrs["target"] = "_blank"
-            token.attrs["rel"] = "noreferer noopener"
+            token.attrs.setdefault("target", "_blank")
+            token.attrs.setdefault("rel", "noreferrer noopener")
         self.copy_attributes(
             token, ref_node, attribute_keys, aliases={"title": "reftitle"}
         )
@@ -954,7 +1091,7 @@ class DocutilsRenderer(RendererProtocol):
             if "classes" in conversion:
                 ref_node["classes"].extend(conversion["classes"])
 
-        ref_node["refuri"] = escapeHtml(uri)
+        ref_node["refuri"] = uri
         if implicit_text is not None:
             with self.current_node_context(ref_node, append=True):
                 self.current_node.append(nodes.Text(implicit_text))
@@ -1199,6 +1336,13 @@ class DocutilsRenderer(RendererProtocol):
         with self.current_node_context(node, append=True):
             self.render_children(token)
 
+    def render_section_ref(self, token: SyntaxTreeNode) -> None:
+        """Render a section reference (§1.1), for later resolution by ``ResolveSectionRefs``."""
+        node = nodes.inline(token.content, token.content, classes=["section-ref"])
+        node["section_numbers"] = token.meta["numbers"]
+        self.add_line_and_source_path(node, token)
+        self.current_node.append(node)
+
     def render_front_matter(self, token: SyntaxTreeNode) -> None:
         """Pass document front matter data."""
         position = token_line(token, default=0)
@@ -1206,7 +1350,7 @@ class DocutilsRenderer(RendererProtocol):
         if isinstance(token.content, str):
             try:
                 data = yaml.safe_load(token.content)
-            except (yaml.parser.ParserError, yaml.scanner.ScannerError):
+            except YAML_LOAD_ERRORS:
                 self.create_warning(
                     "Malformed YAML",
                     MystWarnings.MD_TOPMATTER,
@@ -1236,9 +1380,64 @@ class DocutilsRenderer(RendererProtocol):
                 fields, language_code=self.document.settings.language_code
             )
             self.current_node.append(field_list)
+            self._add_fm_env_metadata(field_list, self.document.settings.language_code)
 
         if data.get("title") and self.md_config.title_to_header:
             self.nested_render_text(f"# {data['title']}", 0)
+
+    def _add_fm_env_metadata(
+        self, field_list: nodes.field_list, language_code: str
+    ) -> None:
+        """Eagerly add the front matter to the sphinx ``env.metadata``.
+
+        Sphinx's ``MetadataCollector`` only populates ``env.metadata`` on the
+        ``doctree-read`` event, i.e. after the whole document has been parsed.
+        Adding the metadata here as well makes it available *during* the parse,
+        so that a document can reference its own front matter,
+        e.g. ``{{ env.metadata[env.docname]["key"] }}`` in a substitution.
+
+        The values are read back off the rendered fields,
+        and keyed as the collector keys them,
+        so that the collector later overwrites each of them with its own value.
+        These are the same, except for ``authors``,
+        which is a single string here, but a list once collected.
+
+        Nothing is added unless the document being rendered is the one Sphinx is
+        reading: a Markdown file parsed into another document, for example by an
+        rST ``include`` with ``:parser: myst_parser.sphinx_``, is parsed into a
+        separate document whose ``docinfo`` the collector never sees,
+        so its front matter would otherwise remain in the including
+        document's metadata.
+
+        :param field_list: the field list rendered from the front matter.
+        :param language_code: used to resolve localised bibliographic field names.
+        """
+        env = self.sphinx_env
+        if env is None:
+            return
+        source = self.document.get("source")
+        if not source or (
+            Path(source).resolve() != Path(env.doc2path(env.docname)).resolve()
+        ):
+            return
+        bibliofields = get_language(language_code).bibliographic_fields
+        meta = env.metadata[env.docname]
+        for field in field_list:
+            name: str = field[0].astext()
+            value: Any = field[1].astext()
+            # the `DocInfo` transform converts bibliographic fields to dedicated
+            # nodes, which the collector then keys by the canonical (English) name
+            name = bibliofields.get(nodes.fully_normalize_name(name), name)
+            if name in ("dedication", "abstract"):
+                # these are placed outside the `docinfo`, so are never collected
+                continue
+            if name == "tocdepth":
+                # as per MetadataCollector
+                try:
+                    value = int(value)
+                except ValueError:
+                    value = 0
+            meta[name] = value
 
     def dict_to_fm_field_list(
         self, data: dict[str, Any], language_code: str, line: int = 0
@@ -1273,7 +1472,10 @@ class DocutilsRenderer(RendererProtocol):
         by the `DoctreeReadEvent` transform (priority 880),
         calling `MetadataCollector.process_doc`.
         In this case keys and values will be converted to strings and stored in
-        `app.env.metadata[app.env.docname]`
+        `app.env.metadata[app.env.docname]`.
+        Note that this only happens once the whole document has been parsed,
+        so `_add_fm_env_metadata` additionally seeds these keys during the
+        render, to make them readable from within the document itself.
 
         See
         https://www.sphinx-doc.org/en/master/usage/restructuredtext/field-lists.html
@@ -1287,7 +1489,29 @@ class DocutilsRenderer(RendererProtocol):
 
         for key, value in data.items():
             if not isinstance(value, str | int | float | date | datetime):
-                value = json.dumps(value)
+                # YAML anchors/aliases can produce structures whose expanded
+                # size is exponential in the source size (a "billion laughs"
+                # bomb), or even self-referential; measure before serializing
+                if _expanded_length(value) > _FM_FIELD_MAX_LENGTH:
+                    self.create_warning(
+                        f"Front matter field {key!r} is too large to render",
+                        MystWarnings.MD_TOPMATTER,
+                        line=line,
+                    )
+                    continue
+                try:
+                    # Nested dates, sets, etc. are not JSON-serializable;
+                    # see _fm_json_default for how each is rendered.
+                    # TypeError also covers non-string keys such as a YAML date.
+                    value = json.dumps(value, default=_fm_json_default)
+                except (ValueError, TypeError, RecursionError):
+                    # e.g. a self-referential structure via a YAML alias
+                    self.create_warning(
+                        f"Front matter field {key!r} could not be serialized",
+                        MystWarnings.MD_TOPMATTER,
+                        line=line,
+                    )
+                    continue
             value = str(value)
             body = nodes.paragraph()
             body.source, body.line = self.document["source"], line
@@ -1386,7 +1610,7 @@ class DocutilsRenderer(RendererProtocol):
         self.current_node.append(node)
 
     def render_math_inline_double(self, token: SyntaxTreeNode) -> None:
-        content = token.content
+        content = strip_blank_lines(token.content)
         node = nodes.math_block(content, content, nowrap=False, number=None)
         self.add_line_and_source_path(node, token)
         self.current_node.append(node)
@@ -1398,13 +1622,13 @@ class DocutilsRenderer(RendererProtocol):
         self.current_node.append(node)
 
     def render_math_block(self, token: SyntaxTreeNode) -> None:
-        content = token.content
+        content = strip_blank_lines(token.content)
         node = nodes.math_block(content, content, nowrap=False, number=None)
         self.add_line_and_source_path(node, token)
         self.current_node.append(node)
 
     def render_math_block_label(self, token: SyntaxTreeNode) -> None:
-        content = token.content
+        content = strip_blank_lines(token.content)
         label = token.info
         node = nodes.math_block(content, content, nowrap=False, number=None)
         self.add_line_and_source_path(node, token)
@@ -1449,10 +1673,16 @@ class DocutilsRenderer(RendererProtocol):
         """Despite the name, this is actually a footnote definition, e.g. `[^a]: ...`"""
         target = token.meta["label"]
 
-        if target in self.document.nameids:
-            # note we chose to directly omit these footnotes in the parser,
-            # rather than let docutils/sphinx handle them, since otherwise you end up with a confusing warning:
-            # WARNING: Duplicate explicit target name: "x". [docutils]
+        # A label sharing a name with an existing *explicit* target (another
+        # footnote, a `(name)=` target, a directive `:name:`, ...) is omitted
+        # here, rather than left to docutils/sphinx: registering it would
+        # emit a confusing warning (`Duplicate explicit target name`),
+        # strip the name from both nodes, and so break previously working
+        # references to the colliding target.
+        # A collision with an *implicit* target name (e.g. a section heading)
+        # keeps the footnote: explicit-over-implicit is standard docutils
+        # behaviour, reported at INFO level only.
+        if self.document.nametypes.get(target):
             # we use [ref.footnote] as the type/subtype, rather than a myst specific warning,
             # to make it more aligned with sphinx warnings for unreferenced footnotes
             self.create_warning(
@@ -1578,20 +1808,27 @@ class DocutilsRenderer(RendererProtocol):
                             )
                         self.current_node.append(term)
                 elif child.type == "dd":
+                    error = None
                     if item is None:
                         error = self.reporter.error(
                             (
                                 "Found a definition in a definition list, "
                                 "with no preceding term"
                             ),
-                            # nodes.literal_block(content, content),
                             line=token_line(child),
                         )
-                        self.current_node += [error]
+                        # create an item with an empty term,
+                        # so that the definition content is not dropped
+                        item = nodes.definition_list_item()
+                        self.add_line_and_source_path(item, child)
+                        self.current_node.append(item)
+                        item.append(nodes.term())
                     with self.current_node_context(item):
                         definition = nodes.definition()
                         self.add_line_and_source_path(definition, child)
                         with self.current_node_context(definition, append=True):
+                            if error is not None:
+                                self.current_node.append(error)
                             self.render_children(child)
                 else:
                     error_msg = self.reporter.error(
@@ -1634,10 +1871,12 @@ class DocutilsRenderer(RendererProtocol):
                 with self.current_node_context(field_name):
                     self.render_children(child)
                 field_body = nodes.field_body()
-                self.add_line_and_source_path(field_name, child)
+                self.add_line_and_source_path(field_body, child)
                 field += field_body
                 if children and children[0].type == "fieldlist_body":
                     child = children.pop(0)
+                    # prefer the body token for the source line, if available
+                    self.add_line_and_source_path(field_body, child)
                     with self.current_node_context(field_body):
                         self.render_children(child)
 
@@ -1650,11 +1889,27 @@ class DocutilsRenderer(RendererProtocol):
         newdoc.reporter = self.reporter
         # pad the line numbers artificially so they offset with the fence block
         pseudosource = ("\n" * token_line(token)) + token.content
-        # actually parse the rst into our document
-        MockRSTParser().parse(pseudosource, newdoc)
+        # docutils only binds the reporter's line lookup if it has none, so remove
+        # any existing one, to let this block's state machine map its own lines
+        # (which `.. include::` shifts), then restore it afterwards
+        line_func = getattr(self.reporter, "get_source_and_line", None)
+        if line_func is not None:
+            del self.reporter.get_source_and_line
+        try:
+            # actually parse the rst into our document
+            MockRSTParser().parse(pseudosource, newdoc)
+        finally:
+            if line_func is not None:
+                self.reporter.get_source_and_line = line_func
+            else:
+                self.reporter.__dict__.pop("get_source_and_line", None)
         for node in newdoc:
             if node["names"]:
                 self.document.note_explicit_target(node, node)
+        for child in newdoc.children:
+            for descendant in child.findall():
+                if getattr(descendant, "_document", None) is newdoc:
+                    descendant.document = self.document
         self.current_node.extend(newdoc.children)
 
     def render_directive(
@@ -1672,12 +1927,22 @@ class DocutilsRenderer(RendererProtocol):
         :param arguments: The remaining text on the same line as the directive name.
         """
         position = token_line(token)
+        # reconstruct the directive's full text, so that ``block_text`` aligns
+        # with what an equivalent rST directive would receive
+        # (best-effort: the parser strips fence indentation and normalises
+        # the info string, so this may not be byte-identical to the source)
+        content_text = token.content
+        if content_text and not content_text.endswith("\n"):
+            # e.g. for an unterminated fence at the end of the document
+            content_text += "\n"
+        block_text = f"{token.markup}{token.info}\n{content_text}{token.markup}\n"
         nodes_list = self.run_directive(
             name,
             arguments,
             token.content,
             position,
             additional_options=additional_options,
+            block_text=block_text,
         )
         self.current_node += nodes_list
 
@@ -1688,6 +1953,8 @@ class DocutilsRenderer(RendererProtocol):
         content: str,
         position: int,
         additional_options: dict[str, str] | None = None,
+        *,
+        block_text: str | None = None,
     ) -> list[nodes.Element]:
         """Run a directive and return the generated nodes.
 
@@ -1698,6 +1965,8 @@ class DocutilsRenderer(RendererProtocol):
         :param position: The line number of the first line
         :param additional_options: Additional options to add to the directive,
             above those parsed from the content.
+        :param block_text: The full unparsed text of the directive,
+            defaulting to ``content`` if not given.
 
         """
         self.document.current_line = position
@@ -1727,7 +1996,10 @@ class DocutilsRenderer(RendererProtocol):
                 directive_class,
                 first_line,
                 content,
-                line=position,
+                # when no block_text is given, the content is synthesized
+                # (e.g. from HTML attributes) and has no source lines,
+                # so option warnings fall back to the directive's position
+                line=position if block_text is not None else None,
                 additional_options=additional_options,
             )
         except MarkupError as error:
@@ -1746,6 +2018,7 @@ class DocutilsRenderer(RendererProtocol):
             )
 
         # initialise directive
+        state: MockState | None = None
         if issubclass(directive_class, Include):
             directive_instance = MockIncludeDirective(
                 self,
@@ -1758,7 +2031,21 @@ class DocutilsRenderer(RendererProtocol):
             )
         else:
             state_machine = MockStateMachine(self, position)
-            state = MockState(self, state_machine, position)
+            # a table caption may wrap onto the lines directly after the opening line
+            # (or the options block), only where docutils' run would otherwise fail
+            state_class = (
+                MockTableState
+                if directive_class.run is RSTTable.run and not parsed.blank_line_removed
+                else MockState
+            )
+            state = state_class(
+                self,
+                state_machine,
+                position,
+                preserve_inline_edge_whitespace=issubclass(
+                    directive_class, ParsedLiteral
+                ),
+            )
             directive_instance = directive_class(
                 name=name,
                 # the list of positional arguments
@@ -1772,7 +2059,7 @@ class DocutilsRenderer(RendererProtocol):
                 # the line offset of the first line of the content
                 content_offset=parsed.body_offset,
                 # a string containing the entire directive
-                block_text="\n".join(parsed.body),
+                block_text=content if block_text is None else block_text,
                 state=state,
                 state_machine=state_machine,
             )
@@ -1797,6 +2084,8 @@ class DocutilsRenderer(RendererProtocol):
         assert isinstance(result, list), (
             f'Directive "{name}" must return a list of nodes.'
         )
+        if isinstance(state, MockTableState):
+            result = state.add_caption_continuation(directive_instance, result)
         for i in range(len(result)):
             assert isinstance(result[i], nodes.Node), (
                 f'Directive "{name}" returned non-Node object (index {i}): {result[i]}'
@@ -1833,25 +2122,33 @@ class DocutilsRenderer(RendererProtocol):
         # fail on undefined variables
         env = jinja2.Environment(undefined=jinja2.StrictUndefined)
 
-        # try rendering
-        try:
-            rendered = env.from_string(f"{{{{{token.content}}}}}").render(
-                variable_context
-            )
-        except Exception as error:
-            self.create_warning(
-                f"Substitution error:{error.__class__.__name__}: {error}",
-                MystWarnings.SUBSTITUTION,
-                line=position,
-                append_to=self.current_node,
-            )
-            return
+        content = token.content.strip()
 
-        # handle circular references
-        ast = env.parse(f"{{{{{token.content}}}}}")
-        references = {
-            n.name for n in ast.find_all(jinja2.nodes.Name) if n.name != "env"
-        }
+        if content in variable_context:
+            # an exact key is looked up directly, so keys that are not Jinja2
+            # identifiers (e.g. `foo-bar`, #1007) work; anything else is an expression
+            rendered = str(variable_context[content])
+            references = set() if content == "env" else {content}
+        else:
+            # try rendering
+            try:
+                rendered = env.from_string(f"{{{{{token.content}}}}}").render(
+                    variable_context
+                )
+            except Exception as error:
+                self.create_warning(
+                    f"Substitution error:{error.__class__.__name__}: {error}",
+                    MystWarnings.SUBSTITUTION,
+                    line=position,
+                    append_to=self.current_node,
+                )
+                return
+
+            # handle circular references
+            ast = env.parse(f"{{{{{token.content}}}}}")
+            references = {
+                n.name for n in ast.find_all(jinja2.nodes.Name) if n.name != "env"
+            }
         self.document.sub_references = getattr(self.document, "sub_references", set())
         cyclic = references.intersection(self.document.sub_references)
         if cyclic:
@@ -1878,6 +2175,56 @@ class DocutilsRenderer(RendererProtocol):
                 self.nested_render_text(rendered, position)
         finally:
             self.document.sub_references.difference_update(references)
+
+
+_FM_FIELD_MAX_LENGTH = 100_000
+"""Maximum number of items a front matter field may expand to when rendered."""
+
+
+def _fm_json_default(obj: Any) -> Any:
+    """Serialize a front matter value that JSON has no type for.
+
+    Dates and datetimes (e.g. a YAML date nested in a mapping or list)
+    become ISO 8601 strings.
+    ``!!set`` values become a list sorted by each item's rendered JSON text
+    (a textual order, which for ISO dates is also chronological),
+    so the output does not depend on hash randomization.
+    Anything else (e.g. ``!!binary`` bytes) uses ``str()``.
+    """
+    if isinstance(obj, date):  # also datetime, a subclass of date
+        return obj.isoformat()
+    if isinstance(obj, set | frozenset):
+        return sorted(obj, key=_fm_json_text)
+    return str(obj)
+
+
+def _fm_json_text(obj: Any) -> str:
+    """Return the JSON text a front matter value renders as."""
+    return json.dumps(obj, default=_fm_json_default)
+
+
+def _expanded_length(value: Any, _memo: dict[int, int] | None = None) -> int:
+    """Return the total number of items ``value`` expands to when serialized.
+
+    Sub-structures are memoized by identity, so structures with shared
+    references (from YAML anchors/aliases), whose expanded size can be
+    exponential in the source size, are measured in linear time,
+    and self-referential structures terminate.
+    """
+    if isinstance(value, dict):
+        children: Iterable[Any] = value.values()
+    elif isinstance(value, list | tuple | set | frozenset):
+        # sets are rendered as lists by _fm_json_default, so count their items too
+        children = value
+    else:
+        return 1
+    if _memo is None:
+        _memo = {}
+    key = id(value)
+    if key not in _memo:
+        _memo[key] = 1  # occupied marker, in case value contains itself
+        _memo[key] = 1 + sum(_expanded_length(child, _memo) for child in children)
+    return _memo[key]
 
 
 def html_meta_to_nodes(
@@ -1934,30 +2281,22 @@ def clean_astext(node: nodes.Element) -> str:
     return node.astext()
 
 
-_SLUGIFY_CLEAN_REGEX = re.compile(r"[^\w\u4e00-\u9fff\- ]")
-
-
 def default_slugify(title: str) -> str:
-    """Default slugify function.
+    """Default slugify function (GitHub-style).
 
-    This aims to mimic the GitHub Markdown format, see:
-
-    - https://github.com/jch/html-pipeline/blob/master/lib/html/pipeline/toc_filter.rb
-    - https://gist.github.com/asabaylus/3071099
+    .. deprecated:: 5.2.0
+        Use :func:`myst_parser.slugs.github_slugify` instead.
     """
-    return _SLUGIFY_CLEAN_REGEX.sub("", title.lower().replace(" ", "-"))
+    return github_slugify(title)
 
 
 def compute_unique_slug(
     token_tree: SyntaxTreeNode,
-    slugs: Iterable[str],
-    slug_func: None | Callable[[str], str] = None,
+    slugs: Container[str],
+    slug_func: Callable[[str], str] | None = None,
 ) -> str:
-    """Compute the slug for a token.
-
-    This directly mirrors the logic in `mdit_py_plugins.anchors_plugin`
-    """
-    slug_func = default_slugify if slug_func is None else slug_func
+    """Compute the slug for a heading token, unique against existing slugs."""
+    slug_func = github_slugify if slug_func is None else slug_func
     tokens = token_tree.to_tokens()
     inline_token = tokens[1]
     title = "".join(
@@ -1965,9 +2304,4 @@ def compute_unique_slug(
         for child in (inline_token.children or [])
         if child.type in ["text", "code_inline"]
     )
-    slug = slug_func(title)
-    i = 1
-    while slug in slugs:
-        slug = f"{slug}-{i}"
-        i += 1
-    return slug
+    return unique_slug(slug_func(title), slugs)

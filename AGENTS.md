@@ -85,7 +85,8 @@ tox -e py311-sphinx8
 # Run with coverage
 tox -- --cov=myst_parser
 
-# Update regression test fixtures
+# Update regression test fixtures (this will initially produce an error code if the files change)
+# but note, these files must pass for all python/sphinx/docutils versions
 tox -- --regen-file-failure --force-regen
 ```
 
@@ -141,15 +142,20 @@ def parse_directive_text(
     first_line: str,
     content: str,
     *,
+    line: int | None = None,
     validate_options: bool = True,
-) -> tuple[list[str], dict[str, Any], list[str], int]:
+    additional_options: dict[str, str] | None = None,
+) -> DirectiveParsingResult:
     """Parse directive text into its components.
 
     :param directive_class: The directive class to parse for.
     :param first_line: The first line (arguments).
     :param content: The directive content.
+    :param line: The 1-based source line of the directive's opening line.
     :param validate_options: Whether to validate options against the directive spec.
-    :return: Tuple of (arguments, options, body_lines, body_offset).
+    :param additional_options: Additional options to add to the directive.
+    :return: A ``DirectiveParsingResult`` with fields
+        ``arguments``, ``options``, ``body``, ``body_offset`` and ``warnings``.
     :raises MarkupError: If the directive text is malformed.
     """
     ...
@@ -185,6 +191,7 @@ def parse_directive_text(
 ```python
 import pytest
 
+
 @pytest.mark.sphinx(
     buildername="html",
     srcdir="path/to/sourcedir",
@@ -195,6 +202,35 @@ def test_example(app, status, warning, get_sphinx_app_output):
     warnings = warning.getvalue().strip()
     assert warnings == ""
 ```
+
+## Commit Message Format
+
+Use this format:
+
+```
+<EMOJI> <KEYWORD>: Summarize in 72 chars or less (#<PR>)
+
+Optional detailed explanation.
+```
+
+Keywords:
+
+- `✨ NEW:` – New feature
+- `🐛 FIX:` – Bug fix
+- `👌 IMPROVE:` – Improvement (no breaking changes)
+- `‼️ BREAKING:` – Breaking change
+- `📚 DOCS:` – Documentation
+- `🔧 MAINTAIN:` – Maintenance changes only (typos, etc.)
+- `🧪 TEST:` – Tests or CI changes only
+- `♻️ REFACTOR:` – Refactoring
+
+If the commit only makes changes to a single package,
+consider including the name in the title.
+
+## PR title and description format
+
+Use the same as for the commit message format,
+but for the title you can omit the `KEYWORD` and only use `EMOJI`
 
 ## Pull Request Requirements
 
@@ -337,5 +373,6 @@ flowchart TB
 - [markdown-it-py Documentation](https://markdown-it-py.readthedocs.io/)
 - [Docutils Repository](https://github.com/live-clones/docutils)
 - [Docutils Documentation](https://docutils.sourceforge.io/)
+- [Docutils release log](https://docutils.sourceforge.io/RELEASE-NOTES.html)
 - [Sphinx Repository](https://github.com/sphinx-doc/sphinx)
 - [Sphinx Extension Development](https://www.sphinx-doc.org/en/master/extdev/index.html)

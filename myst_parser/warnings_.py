@@ -54,16 +54,20 @@ class MystWarnings(Enum):
     """A legacy domain found, which does not support `resolve_any_xref`."""
 
     # extensions
+    LINKIFY = "linkify"
+    """The linkify extension is enabled, but linkify-it-py is not installed."""
     HEADING_SLUG = "heading_slug"
     """An error occurred computing a heading slug."""
     STRIKETHROUGH = "strikethrough"
     """Strikethrough warning, since only implemented in HTML."""
     HTML_PARSE = "html"
-    """HTML could not be parsed."""
+    """Issue parsing or converting HTML."""
     INVALID_ATTRIBUTE = "attribute"
     """Invalid attribute value."""
     SUBSTITUTION = "substitution"
     """Substitution could not be resolved."""
+    SECTION_REF = "section_ref"
+    """A section reference could not be resolved."""
 
 
 def _is_suppressed_warning(
@@ -126,7 +130,9 @@ def create_warning(
             message,
             type=type_str,
             subtype=subtype_str,
-            location=node if node is not None else (document["source"], line),
+            location=node
+            if node is not None
+            else (document.settings.env.docname, line),
         )
         if _is_suppressed_warning(
             type_str, subtype_str, document.settings.env.config.suppress_warnings

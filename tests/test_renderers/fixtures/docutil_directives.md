@@ -191,6 +191,95 @@ a
         a
 .
 
+[parsed-literal-indent] (#1016: leading whitespace is preserved):
+.
+```{parsed-literal}
+123
+ 23
+  3
+```
+.
+<document source="notset">
+    <literal_block xml:space="preserve">
+        123
+
+         23
+
+          3
+.
+
+[parsed-literal-emphasis-indent] (emphasis spanning an indented line keeps the indent):
+.
+```{parsed-literal}
+*foo
+   bar*
+```
+.
+<document source="notset">
+    <literal_block xml:space="preserve">
+        <emphasis>
+            foo
+
+               bar
+.
+
+[parsed-literal-trailing-spaces] (trailing double spaces give no hard break raw nodes):
+.
+```{parsed-literal}
+foo  
+bar
+```
+.
+<document source="notset">
+    <literal_block xml:space="preserve">
+        foo
+
+        bar
+.
+
+[parsed-literal-hard-break] (a hard break is the line ending, with no raw `<br />` node):
+.
+```{parsed-literal}
+foo\
+bar *em\
+baz*
+```
+.
+<document source="notset">
+    <literal_block xml:space="preserve">
+        foo
+
+        bar
+        <emphasis>
+            em
+
+            baz
+.
+
+[parsed-literal-following-paragraph] (the block keeps its indent; a nested paragraph parsed after it still collapses):
+.
+```{parsed-literal}
+a
+ b
+```
+
+```{note}
+after
+   para
+```
+.
+<document source="notset">
+    <literal_block xml:space="preserve">
+        a
+
+         b
+    <note>
+        <paragraph>
+            after
+
+            para
+.
+
 [rubric] (`docutils.parsers.rst.directives.body.Rubric`):
 .
 ```{rubric} Rubric Title
@@ -216,6 +305,139 @@ a
             a
         <attribution>
             attribution
+.
+
+[epigraph-two-attributions] (each attribution ends one block quote, and nothing after the first is dropped):
+.
+```{epigraph}
+First quote.
+
+-- First Who
+
+Second quote.
+
+-- Second Who
+
+Trailing paragraph.
+```
+.
+<document source="notset">
+    <block_quote classes="epigraph">
+        <paragraph>
+            First quote.
+        <attribution>
+            First Who
+    <block_quote classes="epigraph">
+        <paragraph>
+            Second quote.
+        <attribution>
+            Second Who
+    <block_quote classes="epigraph">
+        <paragraph>
+            Trailing paragraph.
+.
+
+[epigraph-unindented-continuation] (an attribution's continuation line need not be indented):
+.
+```{epigraph}
+Quote.
+
+--- Who,
+of Somewhere
+```
+.
+<document source="notset">
+    <block_quote classes="epigraph">
+        <paragraph>
+            Quote.
+        <attribution>
+            Who,
+
+            of Somewhere
+.
+
+[epigraph-bad-continuation] (continuation lines that disagree on their indent are not an attribution):
+.
+```{epigraph}
+Quote.
+
+-- Who
+  line two
+line three
+```
+.
+<document source="notset">
+    <block_quote classes="epigraph">
+        <paragraph>
+            Quote.
+        <paragraph>
+            -- Who
+
+            line two
+
+            line three
+.
+
+[epigraph-fence] (a line inside a code fence does not start an attribution):
+.
+````{epigraph}
+```text
+code
+
+-- inside the fence
+```
+
+-- After Fence
+````
+.
+<document source="notset">
+    <block_quote classes="epigraph">
+        <literal_block classes="code text" xml:space="preserve">
+            code
+            
+            -- inside the fence
+        <attribution>
+            After Fence
+.
+
+[epigraph-blank-before-closer] (a blank line after the last attribution makes no empty block quote):
+.
+```{epigraph}
+Quote.
+
+-- Who
+
+```
+.
+<document source="notset">
+    <block_quote classes="epigraph">
+        <paragraph>
+            Quote.
+        <attribution>
+            Who
+.
+
+[epigraph-fence-in-list-item] (a fence left open in a list item closes with the item):
+.
+````{epigraph}
+- item
+  ```
+  code
+
+-- List Who
+````
+.
+<document source="notset">
+    <block_quote classes="epigraph">
+        <bullet_list bullet="-">
+            <list_item>
+                <paragraph>
+                    item
+                <literal_block classes="code" xml:space="preserve">
+                    code
+                    
+        <attribution>
+            List Who
 .
 
 [highlights] (`docutils.parsers.rst.directives.body.Highlights`):

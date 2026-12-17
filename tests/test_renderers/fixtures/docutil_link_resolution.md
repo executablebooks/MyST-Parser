@@ -1,8 +1,9 @@
-[external] 
+[external]
 .
 [alt2](https://www.google.com)
 [](https://www.google.com)
 <https://www.google.com>
+<https://example.com?foo=bar&a=1>
 .
 <document source="<src>/index.md">
     <paragraph>
@@ -13,9 +14,12 @@
 
         <reference refuri="https://www.google.com">
             https://www.google.com
+
+        <reference refuri="https://example.com?foo=bar&a=1">
+            https://example.com?foo=bar&a=1
 .
 
-[missing] 
+[missing]
 .
 [](#test)
 <project:#test>
@@ -88,7 +92,7 @@
                     explicit
 .
 
-[explicit-heading] 
+[explicit-heading]
 .
 (target)=
 # Test
@@ -97,7 +101,7 @@
 <project:#target>
 [explicit](#target)
 .
-<document ids="test target" names="test target" source="<src>/index.md" title="Test">
+<document ids="target test" names="test target" source="<src>/index.md" title="Test">
     <title>
         Test
     <target refid="target">
@@ -126,19 +130,20 @@
 <document dupnames="test" ids="test" slug="test" source="<src>/index.md" title="Test">
     <title>
         Test
-    <subtitle ids="other test-1" names="other test">
+    <subtitle ids="test-1 other" names="other test">
         Other
-    <system_message backrefs="test-1" level="1" line="3" source="<src>/index.md" type="INFO">
-        <paragraph>
-            Duplicate implicit target name: "test".
     <target refid="test-1">
     <paragraph>
         <reference id_link="True" refid="test-1">
             <inline classes="std std-ref">
                 Other
+
+
+<src>/index.md:3: (INFO/1) Target name overrides implicit target name "test".
+<src>/index.md:3: (INFO/1) Hyperlink target "test-1" is not referenced.
 .
 
-[id-with-spaces] 
+[id-with-spaces]
 .
 (name with spaces)=
 Paragraph
@@ -155,7 +160,7 @@ Paragraph
                 #name with spaces
 .
 
-[ref-table] 
+[ref-table]
 .
 ```{table} caption
 :name: table

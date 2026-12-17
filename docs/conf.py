@@ -51,7 +51,12 @@ templates_path = ["_templates"]
 # This pattern also affects html_static_path and html_extra_path.
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
-suppress_warnings = ["myst.strikethrough"]
+suppress_warnings = [
+    "myst.strikethrough",
+    # sphinx-design 0.8.0 warns on the legacy ``^^^``/``+++`` card separators,
+    # which these docs still use; migrate them to card-header/card-footer later
+    "design.card_legacy",
+]
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3.11", None),
@@ -96,6 +101,7 @@ nitpick_ignore = [
 # -- MyST settings ---------------------------------------------------
 
 myst_enable_extensions = [
+    "alert",
     "dollarmath",
     "amsmath",
     "deflist",
@@ -197,8 +203,9 @@ rediraffe_redirects = {
 tippy_skip_anchor_classes = ("headerlink", "sd-stretched-link", "sd-rounded-pill")
 tippy_anchor_parent_selector = "article.bd-article"
 tippy_rtd_urls = [
-    "https://www.sphinx-doc.org/en/master",
-    "https://markdown-it-py.readthedocs.io/en/latest",
+    # TODO these are failing the build: Expecting value: line 1 column 1 (char 0)
+    # "https://www.sphinx-doc.org/en/master",
+    # "https://markdown-it-py.readthedocs.io/en/latest",
 ]
 # TODO failing
 tippy_enable_wikitips = False
@@ -206,6 +213,10 @@ tippy_enable_wikitips = False
 # -- LaTeX output -------------------------------------------------
 
 latex_engine = "xelatex"
+# drop the default "colorrows" style: colortbl in TeX Live 2026 breaks it
+# (https://github.com/sphinx-doc/sphinx/issues/14465);
+# it can be restored once CI runs a Sphinx release (>=9.1.1) containing the fix
+latex_table_style = ["booktabs"]
 
 # -- Local Sphinx extensions -------------------------------------------------
 
@@ -217,19 +228,21 @@ def setup(app: Sphinx):
         DocutilsCliHelpDirective,
         MystAdmonitionDirective,
         MystConfigDirective,
-        MystExampleDirective,
         MystLexer,
         MystToHTMLDirective,
         MystWarningsDirective,
         NumberSections,
         StripUnsupportedLatex,
+        SyntaxExampleDocsDirective,
     )
 
     app.add_directive("myst-config", MystConfigDirective)
     app.add_directive("docutils-cli-help", DocutilsCliHelpDirective)
     app.add_directive("doc-directive", DirectiveDoc)
     app.add_directive("myst-warnings", MystWarningsDirective)
-    app.add_directive("myst-example", MystExampleDirective)
+    # NOTE: if `sphinx_syntax_example` is ever added to `extensions` (e.g. to pick
+    # up its stylesheet), drop this line too — it registers the same directive.
+    app.add_directive("syntax-example", SyntaxExampleDocsDirective)
     app.add_directive("myst-admonitions", MystAdmonitionDirective)
     app.add_directive("myst-to-html", MystToHTMLDirective)
     app.add_post_transform(StripUnsupportedLatex)

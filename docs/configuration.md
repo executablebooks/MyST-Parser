@@ -88,7 +88,7 @@ myst_html_meta = {
     "description lang=en": "metadata description",
     "description lang=fr": "description des métadonnées",
     "keywords": "Sphinx, MyST",
-    "property=og:locale":  "en_US"
+    "property=og:locale": "en_US",
 }
 ```
 
@@ -179,6 +179,9 @@ linkify
 replacements
 : Automatically convert some common typographic texts
 
+section_ref
+: Resolve section-sign references such as `§1.1` to internal links, [see here](syntax/section-ref) for details
+
 smartquotes
 : Automatically convert standard quotations to their opening/closing variants
 
@@ -210,6 +213,14 @@ suppress_warnings = ["myst.header"]
 ```
 
 Or use `--myst-suppress-warnings="myst.header"` for the [docutils CLI](myst-docutils).
+
+:::{note}
+Two known limitations apply to the source lines reported by warnings:
+warnings for inline syntax (such as roles and links) report the first line of the enclosing paragraph,
+rather than the exact line of the syntax,
+and warnings within the rendered output of a [substitution](syntax/substitutions) may map beyond the substitution's own location,
+if that output spans more lines than the source.
+:::
 
 ```{myst-warnings}
 ```

@@ -190,6 +190,44 @@ Image with escapable html:
         <image alt="alt" uri="http://www.google%3C%3E.com">
 .
 
+Image alt with escapes and entities:
+.
+![a \* b &amp; C:\Python26](x.png)
+.
+<document source="notset">
+    <paragraph>
+        <image alt="a * b & C:\Python26" uri="x.png">
+.
+
+Image alt with escapes and entities in emphasis:
+.
+![a *\* b &copy;*](x.png)
+.
+<document source="notset">
+    <paragraph>
+        <image alt="a * b ©" uri="x.png">
+.
+
+Image alt with an escape in a nested image:
+.
+![outer ![in\*ner](y.png)](x.png)
+.
+<document source="notset">
+    <paragraph>
+        <image alt="outer in*ner" uri="x.png">
+.
+
+Image alt with an escape, reference style:
+.
+![a \* b][r]
+
+[r]: x.png
+.
+<document source="notset">
+    <paragraph>
+        <image alt="a * b" uri="x.png">
+.
+
 Block Quote:
 .
 > *foo*
@@ -496,6 +534,33 @@ finish
             c
 .
 
+Footnotes non-numeric manual label sorted with numeric label [APPLY TRANSFORMS]:
+.
+[^²] and [^1]
+
+[^²]: superscript
+[^1]: one
+.
+<document source="notset">
+    <paragraph>
+        <footnote_reference ids="id1" refid="footnote-1">
+            ²
+         and
+        <footnote_reference ids="footnote-reference-2" refid="footnote-2">
+            1
+    <transition classes="footnotes">
+    <footnote backrefs="footnote-reference-2" ids="footnote-2" names="1">
+        <label>
+            1
+        <paragraph>
+            one
+    <footnote backrefs="id1" ids="footnote-1" names="²">
+        <label>
+            ²
+        <paragraph>
+            superscript
+.
+
 Front Matter:
 .
 ---
@@ -746,4 +811,34 @@ a = 1
             a = 1
         <paragraph>
             <reference refname="target">
+.
+
+URL with ampersand in query string
+.
+[link](https://example.com/search?q=foo&bar=baz)
+.
+<document source="notset">
+    <paragraph>
+        <reference refuri="https://example.com/search?q=foo&bar=baz">
+            link
+.
+
+URL with angle brackets (percent-encoded by normalizeLink, not HTML-escaped)
+.
+[link](https://example.com/path<with>brackets)
+.
+<document source="notset">
+    <paragraph>
+        <reference refuri="https://example.com/path%3Cwith%3Ebrackets">
+            link
+.
+
+URL with double quotes (percent-encoded by normalizeLink, not HTML-escaped)
+.
+[link](https://example.com/path"with"quotes)
+.
+<document source="notset">
+    <paragraph>
+        <reference refuri="https://example.com/path%22with%22quotes">
+            link
 .

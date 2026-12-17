@@ -94,7 +94,7 @@ def get_sphinx_app_output(file_regression):
 
 
 @pytest.fixture
-def get_sphinx_app_doctree(file_regression):
+def get_sphinx_app_doctree(file_regression, normalize_doctree_xml):
     def read(
         app,
         docname="index",
@@ -125,12 +125,12 @@ def get_sphinx_app_doctree(file_regression):
             node.attributes.pop("translated", None)
 
         if regress:
-            text = doctree.pformat()  # type: str
+            text = normalize_doctree_xml(doctree.pformat())  # type: str
             for find, rep in (replace or {}).items():
                 text = text.replace(find, rep)
             if rstrip_lines:
                 text = "\n".join([li.rstrip() for li in text.splitlines()])
-            file_regression.check(text, extension=extension)
+            file_regression.check(text, extension=extension, encoding="utf8")
 
         return doctree
 

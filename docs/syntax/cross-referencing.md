@@ -17,7 +17,13 @@ There are three primary ways to create targets:
 2. Annotating a syntax block/inline/span with an `{#id}` attribute (using the [attrs_block](#syntax/attributes/block) and [attrs_inline](#syntax/attributes/inline) extensions)
 3. Adding a `name` option to a directive
 
-::::{myst-example}
+```{versionchanged} 5.2.0
+An explicit target placed before a section heading now becomes the section's
+primary HTML id, used by tocs, permalinks and `objects.inv`; the implicit
+heading id is kept as a secondary anchor, so existing fragment links keep working.
+```
+
+::::{syntax-example}
 
 (heading-target)=
 ### Heading
@@ -41,7 +47,7 @@ This is a directive with a `name` option
 There are also other ways to create targets, specific to certain directives,
 such as [glossaries](#syntax/glossaries) create targets for terms, and [code APIs](#syntax/apis) create targets for objects:
 
-::::{myst-example}
+::::{syntax-example}
 {.glossary}
 my other term
 : Definition of the term
@@ -69,11 +75,11 @@ Headings within documents can also be assigned an implicit target,
 by setting the `myst_heading_anchors` configuration option.
 This is should be set to an integer, between 1 and 6, indicating the depth of headings to assign targets to.
 
-The anchor "slugs" are created according to the [GitHub implementation](https://github.com/Flet/github-slugger): heading titles are lower cased, punctuation is removed, spaces are replaced with `-`, and uniqueness is enforced by suffix enumeration.
+By default the anchor "slugs" are created according to the [GitHub implementation](https://github.com/Flet/github-slugger): heading titles are lower cased, punctuation is removed, spaces are replaced with `-`, and uniqueness is enforced by suffix enumeration (`x`, `x-1`, `x-2`, ...). The slug function is configurable via `myst_heading_slug_func` (e.g. the `"gitlab"` preset); see [auto-generated header anchors](#syntax/header-anchors).
 
 For example, using `myst_heading_anchors = 2`:
 
-::::{myst-example}
+::::{syntax-example}
 ## A heading with slug
 
 ## A heading with slug
@@ -157,10 +163,15 @@ By default, MyST will resolve link destinations according to the following rules
 
    {style=lower-roman}
    1. First, explicit targets in the same file are searched for, if not found
-   2. Then, implicit targets in the same file are searched for, if not found
+   2. Then, implicit [heading anchors](#syntax/header-anchors) in the same file are searched for, if not found
    3. Then, explicit targets across the whole project are searched for, if not found
    4. Then, intersphinx references are searched for, if not found
-   5. A warning is emitted and the destination is left as an external link.
+   5. Then, any other anchor that exists in the same file is used (e.g. a heading beyond the `myst_heading_anchors` depth), if not found
+   6. A warning is emitted and the destination is left as an external link.
+
+   ```{versionchanged} 5.2.0
+   Step v was added: such links previously emitted a warning.
+   ```
 
 :::{note}
 Local file path resolution and cross-project references are not available in [single page builds](#myst-docutils)
@@ -180,7 +191,7 @@ Otherwise, the link text will be the destination itself.
 
 #### Autolinks
 
-:::{myst-example}
+:::{syntax-example}
 
 :External URL: <https://example.com>
 :Internal target reference: <project:#cross-references>
@@ -193,7 +204,7 @@ Otherwise, the link text will be the destination itself.
 
 #### Inline links with implicit text
 
-:::{myst-example}
+:::{syntax-example}
 
 :External URL: [](https://example.com)
 :Internal target reference: [](#cross-references)
@@ -206,7 +217,7 @@ Otherwise, the link text will be the destination itself.
 
 #### Inline links with explicit text
 
-:::{myst-example}
+:::{syntax-example}
 
 :External URL: [Explicit text](https://example.com)
 :Internal target reference: [Explicit text](#cross-references)
@@ -336,6 +347,8 @@ myst-inventories:
 
 you can then reference inventory objects by prefixing the `inv` schema to the destination [URI]: `inv:key:domain:type#name`.
 
+For object names containing spaces, percent-encode the spaces as `%20` in an `inv` autolink, for example `<inv:ipywidgets:std:doc#examples/Using%20Interact>`.
+
 `key`, `domain` and `type` are optional, e.g. for `inv:#name`, all inventories, domains and types will be searched, with a [warning emitted](myst-warnings) if multiple matches are found.
 
 Additionally, `*` is a wildcard which matches zero or more characters, e.g. `inv:*:std:doc#a*` will match all `std:doc` objects in all inventories, with a `name` beginning with `a`.
@@ -378,7 +391,9 @@ Sphinx offers numerous [roles for referencing](#usage/restructuredtext/roles) sp
 
 These can also be used within MyST documents, although it is recommended to use the Markdown syntax where possible, which is more portable and native to MyST.
 
-:::{myst-example}
+:::{syntax-example}
+Sphinx roles:
+
 - {ref}`syntax/referencing`, {ref}`Explicit text <syntax/referencing>`
 - {term}`my other term`
 - {doc}`../intro`, {doc}`Explicit text <../intro>`
@@ -387,7 +402,7 @@ These can also be used within MyST documents, although it is recommended to use 
 - {external:class}`sphinx.application.Sphinx`, {external:class}`Explicit text <sphinx.application.Sphinx>`
 - {external+sphinx:ref}`code-examples`, {external+sphinx:ref}`Explicit text <code-examples>`
 
----
+MyST native:
 
 - <project:#syntax/referencing>, [][syntax], [Explicit text][syntax]
 - [](<#my other term>)

@@ -21,22 +21,23 @@ repos:
     - id: trailing-whitespace
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.7
+    rev: v0.17.7
     hooks:
     - id: ruff-check
       args: [--fix]
     - id: ruff-format
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.19.0
+    rev: v2.4.1
     hooks:
     - id: mypy
       args: [--config-file=pyproject.toml]
       additional_dependencies:
       - types-urllib3
       - sphinx~=8.2
-      - markdown-it-py~=4.0
-      - mdit-py-plugins~=0.5.0
+      - markdown-it-py~=4.2
+      - mdit-py-plugins~=0.7.0
+      - sphinx-syntax-example~=0.2.0
       files: >
         (?x)^(
             myst_parser/.*py|

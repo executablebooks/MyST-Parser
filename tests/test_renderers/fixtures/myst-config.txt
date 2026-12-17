@@ -140,16 +140,15 @@ www.commonmark.org/he<lp
         <reference refuri="http://www.google.com/search?q=Markup+(business)">
             www.google.com/search?q=Markup+(business)
     <paragraph>
-        <reference refuri="http://www.google.com/search?q=(business)">
-            www.google.com/search?q=(business)
-        )+ok
+        <reference refuri="http://www.google.com/search?q=(business))+ok">
+            www.google.com/search?q=(business))+ok
     <paragraph>
-        <reference refuri="http://www.google.com/search?q=commonmark&amp;hl=en">
+        <reference refuri="http://www.google.com/search?q=commonmark&hl=en">
             www.google.com/search?q=commonmark&hl=en
     <paragraph>
-        <reference refuri="http://www.google.com/search?q=commonmark&amp;hl">
-            www.google.com/search?q=commonmark&hl
-        ;
+        <reference refuri="http://www.google.com/search?q=commonmark">
+            www.google.com/search?q=commonmark
+        &hl;
     <paragraph>
         <reference refuri="http://www.commonmark.org/he">
             www.commonmark.org/he
@@ -166,13 +165,13 @@ www.commonmark.org/he<lp
         <list_item classes="task-list-item enabled">
             <paragraph>
                 <raw format="html" xml:space="preserve">
-                    <input class="task-list-item-checkbox"  type="checkbox">
-                 a
+                    <input class="task-list-item-checkbox" type="checkbox">
+                a
         <list_item classes="task-list-item enabled">
             <paragraph>
                 <raw format="html" xml:space="preserve">
-                    <input class="task-list-item-checkbox" checked="checked"  type="checkbox">
-                 b
+                    <input class="task-list-item-checkbox" checked="checked" type="checkbox">
+                b
 .
 
 [url_schemes] --myst-url-schemes="{'ab': null, 'cd': '{{path}}', 'ef': {'url': 'https://{{path}}#{{fragment}}', 'title': 'My {{query}}', 'classes': ['xyz']}}"
@@ -256,6 +255,26 @@ text
 <string>:3: (WARNING/2) circular substitution reference: {'e'} [myst.substitution]
 .
 
+[substitutions_non_identifier_key] --myst-enable-extensions=substitution --myst-substitutions='{"foo-bar": "Foobar", "c-1": "{{c-2}}", "c-2": "{{c-1}}"}'
+.
+{{foo-bar}} {{c-1}} {{ foo-bar | upper }}
+.
+<document source="<string>">
+    <paragraph>
+        Foobar
+
+        <system_message level="2" line="3" source="<string>" type="WARNING">
+            <paragraph>
+                circular substitution reference: {'c-1'} [myst.substitution]
+
+        <system_message level="2" line="1" source="<string>" type="WARNING">
+            <paragraph>
+                Substitution error:UndefinedError: 'bar' is undefined [myst.substitution]
+
+<string>:3: (WARNING/2) circular substitution reference: {'c-1'} [myst.substitution]
+<string>:1: (WARNING/2) Substitution error:UndefinedError: 'bar' is undefined [myst.substitution]
+.
+
 [attrs_image] --myst-enable-extensions=attrs_image
 .
 a
@@ -263,6 +282,12 @@ a
 <document source="<string>">
     <paragraph>
         a
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message level="2" source="<string>" type="WARNING">
+            <paragraph>
+                The `attrs_image` extension is deprecated, please use `attrs_inline` instead. [myst.deprecated]
 
 <string>:: (WARNING/2) The `attrs_image` extension is deprecated, please use `attrs_inline` instead. [myst.deprecated]
 .
@@ -360,6 +385,46 @@ a
 <string>:1: (WARNING/2) Invalid 'width' attribute value: '1x' [myst.attribute]
 <string>:1: (WARNING/2) Invalid 'height' attribute value: '2x' [myst.attribute]
 <string>:1: (WARNING/2) Invalid 'align' attribute value: 'other' [myst.attribute]
+.
+
+[attrs_inline_image_warnings_aliases] --myst-enable-extensions=attrs_inline
+.
+![a](b){w=1x h=2x a=other }
+.
+<document source="<string>">
+    <paragraph>
+        <image alt="a" uri="b">
+            <system_message level="2" line="1" source="<string>" type="WARNING">
+                <paragraph>
+                    Invalid 'width' attribute value: '1x' [myst.attribute]
+            <system_message level="2" line="1" source="<string>" type="WARNING">
+                <paragraph>
+                    Invalid 'height' attribute value: '2x' [myst.attribute]
+            <system_message level="2" line="1" source="<string>" type="WARNING">
+                <paragraph>
+                    Invalid 'align' attribute value: 'other' [myst.attribute]
+
+<string>:1: (WARNING/2) Invalid 'width' attribute value: '1x' [myst.attribute]
+<string>:1: (WARNING/2) Invalid 'height' attribute value: '2x' [myst.attribute]
+<string>:1: (WARNING/2) Invalid 'align' attribute value: 'other' [myst.attribute]
+.
+
+[attrs_inline_image_warnings_alias_and_long] --myst-enable-extensions=attrs_inline
+.
+![a](b){w=1x width=2x}
+.
+<document source="<string>">
+    <paragraph>
+        <image alt="a" uri="b">
+            <system_message level="2" line="1" source="<string>" type="WARNING">
+                <paragraph>
+                    Invalid 'width' attribute value: '1x' [myst.attribute]
+            <system_message level="2" line="1" source="<string>" type="WARNING">
+                <paragraph>
+                    Invalid 'width' attribute value: '2x' [myst.attribute]
+
+<string>:1: (WARNING/2) Invalid 'width' attribute value: '1x' [myst.attribute]
+<string>:1: (WARNING/2) Invalid 'width' attribute value: '2x' [myst.attribute]
 .
 
 [attrs_block] --myst-enable-extensions=attrs_block
@@ -468,10 +533,10 @@ My paragraph
 
 [reversed](#eltit)
 .
-<document dupnames="title" ids="title" slug="eltit" source="<string>" title="title">
+<document dupnames="title" ids="title eltit" slug="eltit" source="<string>" title="title">
     <title>
         title
-    <section dupnames="title" ids="title-1" slug="eltit-1">
+    <section dupnames="title" ids="title-1 eltit-1" slug="eltit-1">
         <title>
             title
     <section ids="title-a-b-c" names="title\ a\ b\ c" slug="c b a eltit">
@@ -507,7 +572,7 @@ content
             Unknown directive type: 'unknown' [myst.directive_unknown]
     <system_message level="2" line="6" source="<string>" type="WARNING">
         <paragraph>
-            'admonition': Unknown option keys: ['a'] (allowed: ['class', 'name']) [myst.directive_option]
+            'admonition': Unknown option key: 'a' (allowed: ['class', 'name']) [myst.directive_option]
     <admonition classes="class1" ids="myname" names="myname">
         <title>
             title
@@ -515,7 +580,7 @@ content
             content
 
 <string>:1: (WARNING/2) Unknown directive type: 'unknown' [myst.directive_unknown]
-<string>:6: (WARNING/2) 'admonition': Unknown option keys: ['a'] (allowed: ['class', 'name']) [myst.directive_option]
+<string>:6: (WARNING/2) 'admonition': Unknown option key: 'a' (allowed: ['class', 'name']) [myst.directive_option]
 .
 
 [links-external-new-tab] --myst-links-external-new-tab="true"
@@ -524,6 +589,247 @@ content
 .
 <document source="<string>">
     <paragraph>
-        <reference refuri="https://example.com" rel="noreferer noopener" target="_blank">
+        <reference refuri="https://example.com" rel="noreferrer noopener" target="_blank">
             text
+.
+
+[links-external-new-tab-authored] --myst-links-external-new-tab="true" --myst-enable-extensions=attrs_inline
+.
+[a](https://example.com){target=_self rel=nofollow}
+
+[a](https://example.com){target=_self}
+
+[a](https://example.com){rel=nofollow}
+
+<https://example.com>{rel=nofollow}
+.
+<document source="<string>">
+    <paragraph>
+        <reference refuri="https://example.com" rel="nofollow" target="_self">
+            a
+    <paragraph>
+        <reference refuri="https://example.com" rel="noreferrer noopener" target="_self">
+            a
+    <paragraph>
+        <reference refuri="https://example.com" rel="nofollow" target="_blank">
+            a
+    <paragraph>
+        <reference refuri="https://example.com" rel="nofollow" target="_blank">
+            https://example.com
+.
+
+[table_wrapped_caption_colon_fence] --myst-enable-extensions=colon_fence
+.
+:::{table} Mid-syllable marks that must be tagged for sorting with
+above-base consonants
+
+| a | b |
+|---|---|
+| 1 | 2 |
+:::
+.
+<document source="<string>">
+    <table classes="colwidths-auto">
+        <title>
+            Mid-syllable marks that must be tagged for sorting with above-base consonants
+        <tgroup cols="2">
+            <colspec colwidth="50">
+            <colspec colwidth="50">
+            <thead>
+                <row>
+                    <entry>
+                        <paragraph>
+                            a
+                    <entry>
+                        <paragraph>
+                            b
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            1
+                    <entry>
+                        <paragraph>
+                            2
+.
+
+[table_wrapped_caption_after_options] --myst-enable-extensions=colon_fence
+.
+:::{table} Mid-syllable marks that must be tagged for sorting with
+:name: tbl
+above-base consonants
+
+a | b
+--|--
+1 | 2
+:::
+.
+<document source="<string>">
+    <table classes="colwidths-auto" ids="tbl" names="tbl">
+        <title>
+            Mid-syllable marks that must be tagged for sorting with above-base consonants
+        <tgroup cols="2">
+            <colspec colwidth="50">
+            <colspec colwidth="50">
+            <thead>
+                <row>
+                    <entry>
+                        <paragraph>
+                            a
+                    <entry>
+                        <paragraph>
+                            b
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            1
+                    <entry>
+                        <paragraph>
+                            2
+.
+
+[table_wrapped_caption_options_after] --myst-enable-extensions=colon_fence
+.
+:::{table} Mid-syllable marks that must be tagged for sorting with
+above-base consonants
+:name: tbl
+
+| a | b |
+|---|---|
+| 1 | 2 |
+:::
+.
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error parsing content block for the "table" directive: exactly one table expected.
+        <literal_block xml:space="preserve">
+            :::{table} Mid-syllable marks that must be tagged for sorting with
+            above-base consonants
+            :name: tbl
+
+            | a | b |
+            |---|---|
+            | 1 | 2 |
+            :::
+
+<string>:1: (ERROR/3) Error parsing content block for the "table" directive: exactly one table expected.
+
+:::{table} Mid-syllable marks that must be tagged for sorting with
+above-base consonants
+:name: tbl
+
+| a | b |
+|---|---|
+| 1 | 2 |
+:::
+.
+
+[table_caption_attrs_block] --myst-enable-extensions=colon_fence,attrs_block
+.
+:::{table} Cap
+{#mytbl}
+{.striped}
+| a | b |
+|---|---|
+| 1 | 2 |
+:::
+.
+<document source="<string>">
+    <table classes="colwidths-auto striped" ids="mytbl" names="mytbl">
+        <title>
+            Cap
+        <tgroup cols="2">
+            <colspec colwidth="50">
+            <colspec colwidth="50">
+            <thead>
+                <row>
+                    <entry>
+                        <paragraph>
+                            a
+                    <entry>
+                        <paragraph>
+                            b
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            1
+                    <entry>
+                        <paragraph>
+                            2
+.
+
+[table_caption_attrs_block_no_argument] --myst-enable-extensions=attrs_block
+.
+```{table}
+:align: center
+{.striped}
+
+| a | b |
+|---|---|
+| 1 | 2 |
+```
+.
+<document source="<string>">
+    <table align="center" classes="colwidths-auto striped">
+        <tgroup cols="2">
+            <colspec colwidth="50">
+            <colspec colwidth="50">
+            <thead>
+                <row>
+                    <entry>
+                        <paragraph>
+                            a
+                    <entry>
+                        <paragraph>
+                            b
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            1
+                    <entry>
+                        <paragraph>
+                            2
+.
+
+[table_caption_link_definition_escaped_label]
+.
+```{table} Cap
+[a\]b]: https://example.com
+[foo
+bar]: https://example.org
+
+| [x][a\]b] | [y][foo bar] |
+|---|---|
+| 1 | 2 |
+```
+.
+<document source="<string>">
+    <table classes="colwidths-auto">
+        <title>
+            Cap
+        <tgroup cols="2">
+            <colspec colwidth="50">
+            <colspec colwidth="50">
+            <thead>
+                <row>
+                    <entry>
+                        <paragraph>
+                            <reference refuri="https://example.com">
+                                x
+                    <entry>
+                        <paragraph>
+                            <reference refuri="https://example.org">
+                                y
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            1
+                    <entry>
+                        <paragraph>
+                            2
 .
