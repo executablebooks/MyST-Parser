@@ -190,6 +190,9 @@ class SphinxRenderer(DocutilsRenderer):
             wrap_node = addnodes.pending_xref(
                 refdomain=None, reftarget=destination, **kwargs
             )
+            # if the target cannot be resolved,
+            # fall back to a link to the destination as written
+            wrap_node["myst_link_uri"] = True
             classes = ["xref", "myst"]
 
         self._process_wrap_node(wrap_node, token, explicit, classes, path_dest)
