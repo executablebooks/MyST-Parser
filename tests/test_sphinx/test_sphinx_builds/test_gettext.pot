@@ -52,7 +52,7 @@ msgstr ""
 msgid "**bold** text 9"
 msgstr ""
 
-#: ../../index.md:20
+#: ../../index.md:22
 msgid "**bold** text 10"
 msgstr ""
 
@@ -82,6 +82,14 @@ msgstr ""
 
 #: ../../index.md:65
 msgid "footnote references [^1] [^a]"
+msgstr ""
+
+#: ../../index.md:72
+msgid "**bold** text 16"
+msgstr ""
+
+#: ../../index.md:74
+msgid "**bold** text 17"
 msgstr ""
 
 #: ../../index.md:67
