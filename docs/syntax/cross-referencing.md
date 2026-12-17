@@ -160,7 +160,7 @@ By default, MyST will resolve link destinations according to the following rules
    5. If the path is to a non-source file (e.g. a `.png` or `.pdf` file), then the link will be to the file itself, e.g. to download it.
    6. If the path is not found, a warning is emitted and the destination is kept as the link,
       e.g. `[text](other.html#id)` links to `other.html#id`,
-      unless the destination is the id of an anchor in the same file, which is then linked to.
+      unless the destination is the id of an element of the same page, such as a heading or target, which is then linked to.
       This also applies to a destination with a scheme not listed above (e.g. `tel:`), or one beginning with `//`.
 
    ```{versionchanged} 5.2.1
