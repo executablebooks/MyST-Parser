@@ -55,6 +55,10 @@ def create_md_parser(
             gfm_plugin,
             tasklists_editable=config.enable_checkboxes,
         )
+        # the docutils renderer places each footnote definition where it is written
+        # (as the default MyST parser does), so they have no render method for
+        # the `footnote_block` that `footnote_tail` would move them into
+        md.disable("footnote_tail")
         md.use(wordcount_plugin, per_minute=config.words_per_minute)
         md.options.update({"myst_config": config})
         return md
