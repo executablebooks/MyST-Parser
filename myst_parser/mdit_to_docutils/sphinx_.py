@@ -82,18 +82,27 @@ class SphinxRenderer(DocutilsRenderer):
         Like ``BuildEnvironment.relfn2path``, a path starting with ``/`` is
         relative to the source directory, any other is relative to the
         directory of the current document.
-        Unlike ``relfn2path``, symlinks are not followed:
-        a document is registered under the path of the symlink,
-        so the path of its target would not be found as a document.
+
+        The path resolved by ``relfn2path`` (which follows symlinks) is used,
+        unless it is not a document of the project
+        and the path without following symlinks is:
+        Sphinx registers a document under the path of a symlink,
+        so the path of the symlink's target is not found as a document.
         """
         env = self.sphinx_env
+        _, resolved = env.relfn2path(path, env.docname)
+        if env.path2doc(resolved) in env.found_docs:
+            return resolved
         file_path = Path(path)
         if file_path.parts[:1] in {("/",), ("\\",)}:
             base = env.srcdir.joinpath(*file_path.parts[1:])
         else:
             doc_dir = env.doc2path(env.docname, base=False).parent
             base = env.srcdir.joinpath(doc_dir, file_path)
-        return os.path.normpath(base)
+        lexical = os.path.normpath(base)
+        if env.path2doc(lexical) in env.found_docs:
+            return lexical
+        return resolved
 
     def render_link_project(self, token: SyntaxTreeNode) -> None:
         destination = cast(str, token.attrGet("href") or "")
