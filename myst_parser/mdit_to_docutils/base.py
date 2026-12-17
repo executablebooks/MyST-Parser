@@ -49,6 +49,7 @@ from myst_parser import inventory
 from myst_parser._compat import findall
 from myst_parser.config.main import MdParserConfig, UrlSchemeType
 from myst_parser.mocking import (
+    _PRESERVE_LINE_EDGE_WHITESPACE,
     MockIncludeDirective,
     MockingError,
     MockInliner,
@@ -508,10 +509,12 @@ class DocutilsRenderer(RendererProtocol):
         result = ""
 
         for token in tokens or []:
-            if token.type in {"text", "text_special"}:
+            if token.type in {"text", "text_special", "section_ref"}:
                 # An escape or entity is a text_special token with no children.
                 # Its content is the character the alt text must keep
                 # (executablebooks/MyST-Parser#1210).
+                # A section reference is also a childless token,
+                # whose content is the reference as written (e.g. "§1.1").
                 result += token.content
             else:
                 result += self.renderInlineAsText(token.children or [])
@@ -609,6 +612,12 @@ class DocutilsRenderer(RendererProtocol):
         self.current_node.append(nodes.Text("\n"))
 
     def render_hardbreak(self, token: SyntaxTreeNode) -> None:
+        if self.md_env.get(_PRESERVE_LINE_EDGE_WHITESPACE):
+            # inside a literal block (a parsed-literal), the line ending is
+            # already a line break in every writer, so a raw break beside it
+            # would draw a second one: an empty line in the listing
+            self.current_node.append(nodes.Text("\n"))
+            return
         self.current_node.append(nodes.raw("", "<br />\n", format="html"))
         self.current_node.append(nodes.raw("", "\\\\\n", format="latex"))
 
@@ -1327,6 +1336,13 @@ class DocutilsRenderer(RendererProtocol):
         with self.current_node_context(node, append=True):
             self.render_children(token)
 
+    def render_section_ref(self, token: SyntaxTreeNode) -> None:
+        """Render a section reference (§1.1), for later resolution by ``ResolveSectionRefs``."""
+        node = nodes.inline(token.content, token.content, classes=["section-ref"])
+        node["section_numbers"] = token.meta["numbers"]
+        self.add_line_and_source_path(node, token)
+        self.current_node.append(node)
+
     def render_front_matter(self, token: SyntaxTreeNode) -> None:
         """Pass document front matter data."""
         position = token_line(token, default=0)
@@ -1873,11 +1889,27 @@ class DocutilsRenderer(RendererProtocol):
         newdoc.reporter = self.reporter
         # pad the line numbers artificially so they offset with the fence block
         pseudosource = ("\n" * token_line(token)) + token.content
-        # actually parse the rst into our document
-        MockRSTParser().parse(pseudosource, newdoc)
+        # docutils only binds the reporter's line lookup if it has none, so remove
+        # any existing one, to let this block's state machine map its own lines
+        # (which `.. include::` shifts), then restore it afterwards
+        line_func = getattr(self.reporter, "get_source_and_line", None)
+        if line_func is not None:
+            del self.reporter.get_source_and_line
+        try:
+            # actually parse the rst into our document
+            MockRSTParser().parse(pseudosource, newdoc)
+        finally:
+            if line_func is not None:
+                self.reporter.get_source_and_line = line_func
+            else:
+                self.reporter.__dict__.pop("get_source_and_line", None)
         for node in newdoc:
             if node["names"]:
                 self.document.note_explicit_target(node, node)
+        for child in newdoc.children:
+            for descendant in child.findall():
+                if getattr(descendant, "_document", None) is newdoc:
+                    descendant.document = self.document
         self.current_node.extend(newdoc.children)
 
     def render_directive(
