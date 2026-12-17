@@ -183,6 +183,8 @@ class DocutilsRenderer(RendererProtocol):
         }
         # mapping of section slug to (line, id, implicit_text)
         self._heading_slugs: dict[str, tuple[int | None, str, str]] = {}
+        # the next ``-N`` suffix to try for each slug base (see ``unique_slug``)
+        self._heading_slug_suffixes: dict[str, int] = {}
 
     @property
     def sphinx_env(self) -> BuildEnvironment | None:
@@ -916,6 +918,7 @@ class DocutilsRenderer(RendererProtocol):
                 token,
                 self._heading_slugs,
                 self.md_config.heading_slug_func,
+                next_suffix=self._heading_slug_suffixes,
             )
         except Exception as error:
             self.create_warning(
@@ -2294,8 +2297,13 @@ def compute_unique_slug(
     token_tree: SyntaxTreeNode,
     slugs: Container[str],
     slug_func: Callable[[str], str] | None = None,
+    *,
+    next_suffix: MutableMapping[str, int] | None = None,
 ) -> str:
-    """Compute the slug for a heading token, unique against existing slugs."""
+    """Compute the slug for a heading token, unique against existing slugs.
+
+    :param next_suffix: passed on to :func:`~myst_parser.slugs.unique_slug`.
+    """
     slug_func = github_slugify if slug_func is None else slug_func
     tokens = token_tree.to_tokens()
     inline_token = tokens[1]
@@ -2304,4 +2312,4 @@ def compute_unique_slug(
         for child in (inline_token.children or [])
         if child.type in ["text", "code_inline"]
     )
-    return unique_slug(slug_func(title), slugs)
+    return unique_slug(slug_func(title), slugs, next_suffix=next_suffix)

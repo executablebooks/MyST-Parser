@@ -3,7 +3,8 @@
 This is the single source of truth for heading slugs,
 shared by the renderer (``myst_heading_anchors``) and the ``myst-anchors`` CLI.
 
-The functions here are pure and dependency-free (standard library only),
+The functions here are pure (apart from the optional ``next_suffix`` memory
+of :func:`unique_slug`) and dependency-free (standard library only),
 so that alternative implementations of MyST can replicate them from this file;
 for the same reason, the unit-test corpus is kept as a language-agnostic
 data file (``tests/fixtures/slugs.json``).
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Callable, Container
+from collections.abc import Callable, Container, MutableMapping
 
 _GITHUB_CLEAN = re.compile(r"[^\w\u4e00-\u9fff\- ]")
 
@@ -144,14 +145,29 @@ SLUG_PRESETS: dict[str, Callable[[str], str]] = {
 """Named slugify functions, usable as ``myst_heading_slug_func`` values."""
 
 
-def unique_slug(slug: str, existing: Container[str]) -> str:
+def unique_slug(
+    slug: str,
+    existing: Container[str],
+    *,
+    next_suffix: MutableMapping[str, int] | None = None,
+) -> str:
     """Suffix ``slug`` with ``-1``, ``-2``, ... until it is not in ``existing``.
 
     The base never changes, so duplicates of ``x`` become
     ``x, x-1, x-2, ...`` (GitHub behaviour), not ``x, x-1, x-1-2, ...``.
+
+    :param next_suffix: optional memory of the next suffix to try for each base.
+        Without it, the ``n``-th duplicate of a base probes ``n`` suffixes,
+        so ``n`` duplicates cost ``O(n^2)``; with it they cost ``O(n)``.
+        The result is the same, provided the same mapping is passed with
+        every call against ``existing``, each returned slug is added to
+        ``existing``, and nothing is ever removed from it.
     """
-    uniq, i = slug, 1
-    while uniq in existing:
-        uniq = f"{slug}-{i}"
+    if slug not in existing:
+        return slug
+    i = 1 if next_suffix is None else next_suffix.get(slug, 1)
+    while (uniq := f"{slug}-{i}") in existing:
         i += 1
+    if next_suffix is not None:
+        next_suffix[slug] = i + 1
     return uniq
