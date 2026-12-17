@@ -1,0 +1,34 @@
+# Runs the tests against Sphinx's development branch, as an early warning of
+# upcoming incompatibilities. It does not run on pull requests, so a change on
+# Sphinx's side never shows up as a failure on a contributor's pull request.
+name: sphinx-upstream
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    # weekly, Monday 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-sphinx-upstream:
+    runs-on: ubuntu-latest
+
+    name: "pytest: py3.14, sphinx master, on ubuntu-latest"
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python 3.14
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.14"
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e ".[linkify,testing]" "sphinx @ git+https://github.com/sphinx-doc/sphinx.git"
+    - name: Run pytest
+      run: pytest

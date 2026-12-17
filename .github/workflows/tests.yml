@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         sphinx: [">=8,<9", ">=9,<10"]
         os: [ubuntu-latest]
         include:
@@ -91,7 +91,7 @@ jobs:
       run: python .github/workflows/docutils_setup.py pyproject.toml README.md
     - name: Install dependencies
       run: |
-        pip install .[linkify,testing-docutils] docutils==${{ matrix.docutils-version }}
+        pip install ".[linkify,testing-docutils]" "docutils~=${{ matrix.docutils-version }}.0"
     - name: ensure sphinx is not installed
       run: |
         python -c "\

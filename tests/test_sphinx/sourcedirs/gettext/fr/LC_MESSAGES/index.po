@@ -46,6 +46,12 @@ msgstr "texte 9 en **gras**"
 msgid "**bold** text 10"
 msgstr "texte 10 en **gras**"
 
+msgid "**bold** text 16"
+msgstr "texte 16 en **gras**"
+
+msgid "**bold** text 17"
+msgstr "texte 17 en **gras**"
+
 msgid "<div markdown=1>\n"
 ""
 msgstr "<span markdown=1>\n"
