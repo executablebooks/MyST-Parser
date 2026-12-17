@@ -89,7 +89,7 @@ testing-docutils = [
 mypy = [
     "mypy==2.4.1",
     "types-urllib3",
-    "sphinx~=8.2",
+    "sphinx>=8.2,<10.0",
     "markdown-it-py~=4.4",
     "mdit-py-plugins~=0.8.0",
     "sphinx-syntax-example~=0.2.0",
