@@ -375,6 +375,68 @@ def test_unresolved_target_fallback_per_builder(make_app, tmp_path, builder: str
         assert hrefs["b"] == "b1.md", hrefs
 
 
+_IDS_CONF = """\
+from docutils import nodes
+from docutils.parsers.rst import Directive
+
+
+class Unregistered(Directive):
+    def run(self):
+        # an id set on a node, but not registered with the document
+        return [nodes.container("", nodes.paragraph(text="x"), ids=["unreg-id"])]
+
+
+def add_late_id(app, doctree):
+    # an id added after the document is parsed
+    if app.env.docname == "index":
+        para = nodes.paragraph(text="late")
+        para["ids"].append("late-id")
+        doctree.ids["late-id"] = para
+        doctree.append(para)
+
+
+def setup(app):
+    app.add_directive("unregistered", Unregistered)
+    app.connect("doctree-read", add_late_id)
+
+
+extensions = ["myst_parser"]
+"""
+
+
+@pytest.mark.parametrize("builder", ["html", "singlehtml"])
+def test_unresolved_target_fallback_to_ids_in_output(make_app, tmp_path, builder: str):
+    """The name of any id in the page being written keeps linking to it:
+    an id added after parsing, an id that is not registered with the document,
+    and (in singlehtml, where all documents are one page) an id in another document.
+    """
+    srcdir = tmp_path / "src"
+    srcdir.mkdir()
+    srcdir.joinpath("conf.py").write_text(_IDS_CONF, encoding="utf8")
+    srcdir.joinpath("index.md").write_text(
+        "# Index\n\n[late](late-id) [unreg](unreg-id) [xdoc](other-heading)\n\n"
+        "```{unregistered}\n```\n\n```{toctree}\nother\n```\n",
+        encoding="utf8",
+    )
+    srcdir.joinpath("other.md").write_text(
+        "# Other\n\n## Other heading\n", encoding="utf8"
+    )
+    app = make_app(builder, srcdir=srcdir)
+    app.build()
+    assert app.warning.getvalue().count("[myst.xref_missing]") == 3
+    soup = BeautifulSoup(
+        (app.outdir / "index.html").read_text(encoding="utf8"), "html.parser"
+    )
+    hrefs = {a.get_text(): a["href"] for a in soup.find_all("a")}
+    assert hrefs["late"] == "#late-id", hrefs
+    assert hrefs["unreg"] == "#unreg-id", hrefs
+    if builder == "singlehtml":
+        assert hrefs["xdoc"] == "#other-heading", hrefs
+    else:
+        # the id is in another page, so this link is broken either way
+        assert hrefs["xdoc"] == "other-heading", hrefs
+
+
 @pytest.mark.parametrize(
     "test_name,text",
     [
