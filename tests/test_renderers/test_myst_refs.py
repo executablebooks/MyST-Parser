@@ -318,6 +318,8 @@ def test_unresolved_target_degrades_to_external_link(sphinx_doctree: CreateDoctr
         ("[a](project:#unknown)", "refid", "unknown"),
         # the name of an id in this page (the section) links to it, as before
         ("[a](my-heading)", "refid", "my-heading"),
+        # it is compared as written: the heading anchor `café` is an id in the page
+        ("[a](café)", "refid", "caf%C3%A9"),
         # percent-encoded schemes that are not allowed in a link are decoded
         # by this point, so they stay an (inert) link to an id
         ("[a](%6Aavascript:alert(1))", "refid", "javascript:alert(1)"),
@@ -334,8 +336,8 @@ def test_unresolved_target_fallback(
     while a `#` destination, the name of an id in the page,
     or a destination with a disallowed scheme links to an id in the page.
     """
-    sphinx_doctree.set_conf({"extensions": ["myst_parser"]})
-    result = sphinx_doctree(f"# My heading\n\n{link}\n", "index.md")
+    sphinx_doctree.set_conf({"extensions": ["myst_parser"], "myst_heading_anchors": 2})
+    result = sphinx_doctree(f"# My heading\n\n{link}\n\n## Café\n", "index.md")
     doctree = result.get_resolved_doctree("index")
     assert "[myst.xref_missing]" in result.warnings, result.warnings
     [ref] = doctree.findall(nodes.reference)
