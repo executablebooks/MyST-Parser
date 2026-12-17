@@ -188,3 +188,14 @@ def test_duplicate_heading_slugs_linear():
     slugs = [s["slug"] for s in doctree.findall(nodes.section)]
     assert slugs == ["a"] + [f"a-{i}" for i in range(1, n)]
     assert CountingSlugs.probes <= 2 * n
+
+
+def test_duplicate_heading_slugs_reset_per_document():
+    """The memory of the next slug suffix starts afresh for each document."""
+    for _ in range(2):
+        doctree = publish_doctree(
+            "# a\n\n# a\n",
+            parser=Parser(),
+            settings_overrides={"myst_heading_anchors": 1, "doctitle_xform": False},
+        )
+        assert [s["slug"] for s in doctree.findall(nodes.section)] == ["a", "a-1"]
