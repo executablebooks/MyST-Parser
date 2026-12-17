@@ -224,21 +224,6 @@ class ResolveAnchorIds(Transform):
 
     def apply(self, **kwargs: t.Any) -> None:
         """Apply the transform."""
-        if hasattr(self.document.settings, "env"):
-            from sphinx import addnodes
-
-            # an unresolved link to a path falls back to its destination as written
-            # (see `MystReferenceResolver.run`), unless it names an id in this
-            # document, e.g. `[text](my-heading)`, which keeps linking to that id;
-            # this is decided here, since the doctree that references are
-            # resolved in may not record its ids (e.g. for the singlehtml builder)
-            for pending in findall(self.document)(addnodes.pending_xref):
-                if (
-                    pending.get("myst_link_uri")
-                    and pending["reftarget"] in self.document.ids
-                ):
-                    del pending["myst_link_uri"]
-
         # gather the implicit heading slugs
         # name -> (line, slug, title)
         slugs: dict[str, tuple[int, str, str]] = getattr(

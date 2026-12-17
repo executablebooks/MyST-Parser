@@ -84,6 +84,7 @@ class MystReferenceResolver(ReferencesResolver):
 
     def run(self, **kwargs: Any) -> None:
         self.document: document
+        doctree_ids: set[str] | None = None
         for node in findall(self.document)(addnodes.pending_xref):
             if node["reftype"] != "myst":
                 continue
@@ -149,15 +150,27 @@ class MystReferenceResolver(ReferencesResolver):
                 newnode = nodes.reference()
                 uri = normalizeLink(target)
                 if node.get("myst_link_uri") and validateLink(uri):
-                    # a path destination, e.g. `[text](other.html#id)`,
-                    # that is not the name of an id in its document
-                    # (see `ResolveAnchorIds`): keep the destination as the link
+                    if doctree_ids is None:
+                        # the ids of the page being written; collected from the
+                        # nodes, since a copy of a doctree (e.g. as assembled by
+                        # the singlehtml and latex builders) has no `document.ids`
+                        doctree_ids = {
+                            id_
+                            for element in findall(self.document)(nodes.Element)
+                            for id_ in element["ids"]
+                        }
+                    use_uri = target not in doctree_ids
+                else:
+                    use_uri = False
+                if use_uri:
+                    # a path destination, e.g. `[text](other.html#id)`:
+                    # keep the destination as the link
                     # (validated again, since the target was percent-decoded,
                     # e.g. `%6Aavascript:` is now `javascript:`)
                     newnode["refuri"] = uri
                 else:
                     # an anchor destination, e.g. `[text](#id)`,
-                    # or the name of an id in this document:
+                    # or the name of an id in the page, e.g. `[text](my-heading)`:
                     # link to that id in the current page
                     newnode["refid"] = uri
                 newnode.append(node[0].deepcopy())
