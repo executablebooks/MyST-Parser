@@ -151,3 +151,51 @@ def test_anchor_slugs_match_renderer_docutils():
     ]
 
     assert cli_ids == doc_slugs
+
+
+def test_duplicate_heading_slugs_linear():
+    """The renderer deduplicates heading slugs in a linear number of probes.
+
+    ``n`` headings with the same title used to take about ``n^2 / 2``
+    membership probes (quadratic time in the size of the document),
+    because each duplicate restarted its search at ``a-1``.
+    """
+    import myst_parser.mdit_to_docutils.base as base_module
+    from myst_parser.slugs import unique_slug
+
+    class CountingSlugs:
+        """Wraps the renderer's slug mapping, counting membership probes."""
+
+        probes = 0
+
+        def __init__(self, slugs):
+            self.slugs = slugs
+
+        def __contains__(self, item):
+            CountingSlugs.probes += 1
+            return item in self.slugs
+
+    def counting_unique_slug(slug, existing, **kwargs):
+        return unique_slug(slug, CountingSlugs(existing), **kwargs)
+
+    n = 500
+    with mock.patch.object(base_module, "unique_slug", counting_unique_slug):
+        doctree = publish_doctree(
+            "# a\n\n" * n,
+            parser=Parser(),
+            settings_overrides={"myst_heading_anchors": 1, "doctitle_xform": False},
+        )
+    slugs = [s["slug"] for s in doctree.findall(nodes.section)]
+    assert slugs == ["a"] + [f"a-{i}" for i in range(1, n)]
+    assert CountingSlugs.probes <= 2 * n
+
+
+def test_duplicate_heading_slugs_reset_per_document():
+    """The memory of the next slug suffix starts afresh for each document."""
+    for _ in range(2):
+        doctree = publish_doctree(
+            "# a\n\n# a\n",
+            parser=Parser(),
+            settings_overrides={"myst_heading_anchors": 1, "doctitle_xform": False},
+        )
+        assert [s["slug"] for s in doctree.findall(nodes.section)] == ["a", "a-1"]
