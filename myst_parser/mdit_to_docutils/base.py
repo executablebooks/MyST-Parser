@@ -259,6 +259,11 @@ class DocutilsRenderer(RendererProtocol):
 
     def _render_initialise(self) -> None:
         """Initialise the render of the document."""
+        if str(self.document["source"]).endswith(":<translated>"):
+            # a sphinx translation snippet is spliced into its page, which has
+            # the meta nodes already (and sphinx discards a snippet whose
+            # first node is not the translated one)
+            return
         self.current_node.extend(
             html_meta_to_nodes(
                 self.md_config.html_meta,

@@ -2,6 +2,8 @@
 myst:
   enable_extensions: [dollarmath]
   footnote_transition: false
+  html_meta:
+    description: Other page
 ---
 # Other
 

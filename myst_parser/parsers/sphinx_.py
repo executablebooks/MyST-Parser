@@ -106,8 +106,8 @@ class MystParser(SphinxParser):
             # (an ``include`` with a ``:parser:`` option) cannot replace it;
             # with its docname, since the settings may be shared by documents
             # that another parser reads (e.g. myst-nb notebooks);
-            # and only when it is not the global config,
+            # and only when it differs from the global config,
             # since the settings are pickled with the doctree
             document.settings.myst_page_config = (
-                None if config is global_config else (env.docname, config)
+                None if config == global_config else (env.docname, config)
             )

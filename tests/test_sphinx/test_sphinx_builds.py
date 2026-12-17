@@ -12,7 +12,12 @@ from pathlib import Path
 
 import pytest
 from docutils import nodes
+from docutils.frontend import get_default_settings
+from docutils.utils import new_document
 from sphinx.util.console import strip_colors
+
+from myst_parser.config.main import merge_file_level
+from myst_parser.parsers.sphinx_ import MystParser
 
 SOURCE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "sourcedirs"))
 
@@ -677,6 +682,8 @@ def test_translated_local_id(
     # and the local id still resolves to the right anchor
     output = get_sphinx_app_output(app, filename="index.html", buildername="html")
     assert "other.html#beta" in output
+    # nor the page's word count (that of its source text)
+    assert app.env.metadata["other"]["wordcount"]["words"] == 11
 
 
 @pytest.mark.sphinx(
@@ -719,6 +726,36 @@ def test_translated_page_footnote_transition(app):
     doctree = app.env.get_doctree("other")
     assert "Une note." in doctree.astext()
     assert not list(doctree.findall(nodes.transition))
+
+
+@pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_slugs"),
+    freshenv=True,
+)
+def test_translated_page_config_other_docname(app):
+    """A page config stored for another document is not used.
+
+    On Sphinx 8 the settings object is shared by documents of a file type,
+    and a parser may read a page without storing its config (e.g. myst-nb notebooks),
+    so a translated snippet only uses a stored config for its own docname.
+    """
+    env = app.env
+    env.prepare_settings("index")
+
+    def warn(wtype, msg):
+        raise AssertionError(msg)
+
+    page = merge_file_level(
+        env.myst_config, {"myst": {"enable_extensions": ["dollarmath"]}}, warn
+    )
+    for docname, has_math in (("other", False), ("index", True)):
+        settings = get_default_settings(MystParser)
+        settings.env = env
+        settings.myst_page_config = (docname, page)
+        document = new_document("index.md:1:<translated>", settings)
+        MystParser().parse("Also $y$ here.", document)
+        assert bool(list(document.findall(nodes.math))) is has_math, docname
 
 
 @pytest.mark.sphinx(
