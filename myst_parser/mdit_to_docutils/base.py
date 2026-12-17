@@ -1571,12 +1571,17 @@ class DocutilsRenderer(RendererProtocol):
 
     def render_table_row(self, token: SyntaxTreeNode) -> None:
         row = nodes.row()
+        # set source/line explicitly: nodes within a directive don't
+        # inherit them, and Sphinx's gettext skips nodes without a source
+        self.add_line_and_source_path(row, token)
         with self.current_node_context(row, append=True):
             for child in token.children or []:
                 entry = nodes.entry()
                 para = nodes.paragraph(
                     child.children[0].content if child.children else ""
                 )
+                self.add_line_and_source_path(entry, token)
+                self.add_line_and_source_path(para, token)
                 style = child.attrGet("style")  # i.e. the alignment when using e.g. :--
                 if style and style in (
                     "text-align:left",
@@ -1910,6 +1915,9 @@ class DocutilsRenderer(RendererProtocol):
             for descendant in child.findall():
                 if getattr(descendant, "_document", None) is newdoc:
                     descendant.document = self.document
+        # Docutils resolves named hyperlinks using the host document's refnames.
+        for name, references in newdoc.refnames.items():
+            self.document.refnames.setdefault(name, []).extend(references)
         self.current_node.extend(newdoc.children)
 
     def render_directive(

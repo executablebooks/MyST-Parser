@@ -239,7 +239,7 @@ When submitting changes:
 1. **Description**: Include a meaningful description or link explaining the change
 2. **Tests**: Include test cases for new functionality or bug fixes
 3. **Documentation**: Update docs if behavior changes or new features are added
-4. **Changelog**: Update `CHANGELOG.md` under the appropriate section
+4. **Changelog**: Do not edit `CHANGELOG.md`; it is written when a release is cut
 5. **Code Quality**: Ensure `pre-commit run --all-files` passes
 
 ## Architecture Overview
