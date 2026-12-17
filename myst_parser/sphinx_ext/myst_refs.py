@@ -11,7 +11,7 @@ from typing import Any, cast
 
 from docutils import nodes
 from docutils.nodes import Element, document
-from markdown_it.common.normalize_url import normalizeLink
+from markdown_it.common.normalize_url import normalizeLink, validateLink
 from sphinx import addnodes
 from sphinx.addnodes import pending_xref
 from sphinx.domains.std import StandardDomain
@@ -147,7 +147,19 @@ class MystReferenceResolver(ReferencesResolver):
             # if the target could not be found, then default to using an external link
             if not newnode:
                 newnode = nodes.reference()
-                newnode["refid"] = normalizeLink(target)
+                uri = normalizeLink(target)
+                if node.get("myst_link_uri") and validateLink(uri):
+                    # a path destination, e.g. `[text](other.html#id)`,
+                    # that is not the name of an id in its document
+                    # (see `ResolveAnchorIds`): keep the destination as the link
+                    # (validated again, since the target was percent-decoded,
+                    # e.g. `%6Aavascript:` is now `javascript:`)
+                    newnode["refuri"] = uri
+                else:
+                    # an anchor destination, e.g. `[text](#id)`,
+                    # or the name of an id in this document:
+                    # link to that id in the current page
+                    newnode["refid"] = uri
                 newnode.append(node[0].deepcopy())
 
             # ensure the output node has some content
