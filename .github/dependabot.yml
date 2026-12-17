@@ -10,10 +10,23 @@ updates:
     commit-message:
       prefix: ⬆️
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: pip
     directory: /
     commit-message:
       prefix: ⬆️
     schedule:
-      interval: weekly
+      interval: monthly
+    # only widen an upper bound; never raise a lower bound
+    versioning-strategy: widen
+    groups:
+      python-deps:
+        patterns: ["*"]
+    ignore:
+      # pre-commit.ci owns the linters' versions (.pre-commit-config.yaml);
+      # the [dependency-groups] pins in pyproject.toml are synced to them by hand
+      - dependency-name: ruff
+      - dependency-name: mypy
