@@ -1,5 +1,99 @@
 # Changelog
 
+## 5.2.1 - 2026-12-17
+
+This patch release fixes quadratic-time deduplication of heading anchors (security),
+and requires the markdown-it-py and mdit-py-plugins releases that fix crashes and slow inputs of their own.
+It also fixes links (unresolved path links, named links in `{eval-rst}`, links to documents that are symlinks),
+translated builds, footnotes with `myst_gfm_only`, `{eval-rst}` warning locations and pickled doctrees,
+block quote directives, and installing myst-docutils on its own.
+Python 3.15 is now tested and listed as supported.
+
+markdown-it-py is raised to `~=4.4` (it was `~=4.2`), mdit-py-plugins to `~=0.8` (it was `~=0.7`),
+the `linkify` extra to `linkify-it-py>=2.2.2,<3` (it was `~=2.0`), and myst-docutils now requires docutils.
+Python `>=3.11`, Sphinx `>=8,<10` and docutils `>=0.20,<0.24` are unchanged for myst-parser.
+Some of these fixes change the output of a project that built before, so please read the upgrade notes.
+
+### 🔒 Security
+
+- 🐛 Deduplicate heading anchors in linear time: with `myst_heading_anchors`, headings that share a title took quadratic time to get their unique slugs (48 KB of `## a` took about 4 s to parse, and 96 KB about 15 s, which now takes about 1.5 s); the anchors are identical to before. `myst_parser.slugs.unique_slug` and `myst_parser.mdit_to_docutils.base.compute_unique_slug` take a new optional keyword argument, `next_suffix`, for this. The `myst-anchors` CLI is linear through the mdit-py-plugins 0.8 requirement below, by <gh-user:chrisjsewell> in <gh-pr:1265>
+- ⬆️ Require `markdown-it-py~=4.4` and `mdit-py-plugins~=0.8`. With older releases, a file that ends with `> - <!--` and then `>` (with no final newline) aborts the build with an `IndexError` on markdown-it-py 4.3.0, and so does a file that ends with `> % comment` and then `>` on mdit-py-plugins 0.7.0, through MyST's default syntax; with the `amsmath` extension, 140 KB of unclosed `\begin{equation}` took about 8 s (0.24 s now). markdown-it-py 4.4.0 also fixes exponential-time matching of HTML tags that hold a no-break space between attributes, which MyST's default syntax reaches: a 171-byte line took about 5 s with markdown-it-py 4.3.0, and every two more attributes made it about four times slower. Both releases fix further quadratic-time inputs, see their changelogs. Raising the requirements also means that `pip install -U myst-parser` upgrades them, which pip's default upgrade strategy otherwise does not, by <gh-user:chrisjsewell> in <gh-pr:1268>
+- ⬆️ The `linkify` extra now requires `linkify-it-py>=2.2.2,<3`: linkify-it-py 2.2.1 and earlier take exponential time on host names with repeated `xn--` labels; with the `linkify` extension, a single 164-byte line took about 21 s with 2.2.1, and every two more labels made it about four times slower; linkify-it-py 2.1.0 and earlier also take quadratic time on lines with many email addresses (480 KB of such lines took about 27 s, about 3 s with 2.2.2). If you install linkify-it-py yourself, upgrade it too, by <gh-user:chrisjsewell> in <gh-pr:1268>
+
+### ‼️ Upgrade notes
+
+- **Unresolved links** (<gh-pr:1269>): a link that warns `myst.xref_missing` now points to its destination as written, as documented,
+  instead of to a non-existent anchor in the same page: `[text](missing.md)` gives `href="missing.md"` (it gave `#missing.md`),
+  `[api](other.html#foo)` gives `href="other.html#foo"`, and a bare name that matches no target, such as a misspelt label
+  `[text](instalation)`, gives `href="instalation"`.
+  `#` destinations, and destinations that name an id in the page being written (such as `[text](my-heading)`), are unchanged. As a consequence:
+  - `sphinx-build -b linkcheck` now checks such a destination as a path in the source directory and reports it as broken when there is
+    no such source file (`[broken] missing.md`), even when the link works in the HTML output, as a link to a built page
+    (`[api](other.html)`) or to a file copied by `html_extra_path` does;
+    **it then exits with status 1 where 5.2.0 exited with 0** (Sphinx 8 and 9): fix or remove the link, or add it to `linkcheck_ignore`
+    (for example `linkcheck_ignore = [r".*other\.html", r".*report\.pdf"]` for links to a built page and to an extra file;
+    each pattern is matched from the start of the link as written, so the `.*` also covers `../other.html` from a page in a subdirectory);
+  - builders that print link targets (man, texinfo) now show the destination;
+  - a bare name of an anchor that exists only in raw HTML (`[x](anchor)` for `<a name="anchor">`) now links to `anchor`: write `[x](#anchor)`;
+  - a destination with a scheme MyST does not handle (such as `tel:`), or beginning with `//`, now becomes a live link;
+  - in the doctree as read, the `pending_xref` node of every link whose destination is neither a file nor a `#` anchor now carries `myst_link_uri="True"`,
+    so snapshots of unresolved doctrees change;
+  - doctrees cached by an earlier version keep the old fallback until their document is read again.
+- **Translated builds** (<gh-pr:1231>): a page's front-matter `myst:` configuration now also applies to its translated text, so rendering follows the page's own settings
+  (for example, `dollarmath` math is rendered instead of a literal `$x^2$`, front-matter `substitutions` are substituted, and `footnote_transition: false` is kept);
+  the `wordcount` metadata is the source page's, where it was that of the last translated message;
+  with `myst_html_meta` set in `conf.py`, pages are now translated, where every MyST page's text stayed untranslated;
+  a link to an anchor that only existed in a translated title now warns;
+  and a link without text to a heading in another page, where it warned `local id not found` and showed the bare anchor, now shows that heading's title (in the source language).
+- **Gettext** (<gh-pr:1258>): `.pot` files gain the cells of Markdown tables inside directives (such as `{note}`, or sphinx-design's `{tab-item}`);
+  the `#:` locations of body-row cells in top-level tables move to the row's own line (for example `index.md:20` becomes `index.md:22`),
+  those of cells in `{include}`d Markdown files name the included file (for example `inc.md:5` rather than `index.md:3`),
+  and `myst.xref_missing` warnings from table cells report the row's line.
+- **Rendered output**:
+  - named hyperlinks inside `{eval-rst}` (`` `guide`_ `` with `.. _guide: https://example.org/guide`) link to their URL, where they linked to an empty `#guide` anchor
+    or failed with "Unknown target name"; no link that worked before changes (<gh-pr:1252>);
+  - in a `{parsed-literal}`, a Markdown hard break (`a\` followed by `b`) is now the line ending, where it added a `<br />` (and LaTeX `\\`), which drew an empty line in the listing (<gh-pr:1247>);
+  - `epigraph`, `highlights` and `pull-quote` split every attribution as docutils does: the lines after a first attribution, which were dropped, now form the next block quote,
+    and a `--` line inside a code or directive fence no longer starts an attribution (<gh-pr:1248>);
+  - with `myst_gfm_only`, footnote definitions are rendered, where they were dropped with a `No render method for: footnote_block` warning and every reference was an unknown target (<gh-pr:1266>).
+- **Dependencies** (<gh-pr:1268>): myst-parser and myst-docutils now require `markdown-it-py>=4.4,<5` and `mdit-py-plugins>=0.8,<1`,
+  so an environment that pins older releases stays on 5.2.0. Both releases change some output of their own: see the upgrade notes of
+  [markdown-it-py 4.4.0](https://github.com/executablebooks/markdown-it-py/blob/master/CHANGELOG.md) and
+  [mdit-py-plugins 0.8.0](https://github.com/executablebooks/mdit-py-plugins/blob/master/CHANGELOG.md).
+  With the `linkify` extension, linkify-it-py 2.2.2 no longer links host names such as `xn--a-.com`, and if you were on linkify-it-py 2.1.0 or earlier, `a;b@example.com` is now linked as one address (2.1.1).
+- **myst-docutils** (<gh-pr:1267>): `pip install myst-docutils` now also installs docutils (`>=0.20`); it sets no upper bound, so it never holds docutils back.
+
+### 🐛 Bug Fixes
+
+- 🐛 Keep an unresolved link's destination (such as `missing.md`) as the link, as documented, and check it again with markdown-it's `validateLink`, so a percent-encoded `javascript:` destination stays inert (<gh-issue:1245>, reported by <gh-user:scmmmh>), by <gh-user:draarivpatel-ui> and <gh-user:chrisjsewell> in <gh-pr:1269> (from <gh-pr:1246>)
+- 🐛 Resolve named external links in `{eval-rst}` blocks, in tables, in included rST files and across blocks on a page (<gh-issue:391>, reported by <gh-user:tucked>; <gh-issue:521>, reported by <gh-user:jborean93>), by <gh-user:AryanRG> in <gh-pr:1252>
+- 🐛 Resolve links to documents that are symlinks to files outside the source directory, and links out of a symlinked directory, which warned `Unknown source document` (<gh-issue:1055>, reported by <gh-user:effigies>), by <gh-user:nazarli-shabnam> in <gh-pr:1227>
+- 🐛 Translated text is parsed with its page's front-matter configuration, no longer overwrites the page's heading anchors (which gave false `local id not found` warnings) and word count, and is no longer discarded when `myst_html_meta` is set in `conf.py` (<gh-issue:844>, reported by <gh-user:n-peugnet>), by <gh-user:rahul05ranjan> in <gh-pr:1231>
+- 🐛 Set the source and line on Markdown table rows and cells, so that Sphinx's gettext builder extracts and translates the cells of tables inside directives, by <gh-user:kolinabir> in <gh-pr:1258>
+- 🐛 Report the right file and line for warnings on a page after an `{eval-rst}` block that uses `.. include::` (<gh-issue:1249>, reported by <gh-user:jasonnicholson>), by <gh-user:sniwas> in <gh-pr:1250>
+- 🐛 Attach every node parsed from an `{eval-rst}` block to the page's document, so a pickled doctree no longer embeds a copy of Sphinx's build environment (<gh-issue:1241>, reported by <gh-user:aequitz>), by <gh-user:dineshjingar2001> in <gh-pr:1259>
+- 🐛 A hard break in a `{parsed-literal}` is the line ending, not an extra line, by <gh-user:chrisjsewell> in <gh-pr:1247>
+- 🐛 Block quote directives (`epigraph`, `highlights`, `pull-quote`) split every attribution and drop no content, by <gh-user:chrisjsewell> in <gh-pr:1248>
+- 🐛 Keep footnotes with `myst_gfm_only`, by <gh-user:chrisjsewell> in <gh-pr:1266>
+- 🐛 `myst_parser._docs` (and its `MystLexer`) imports again without `sphinx-syntax-example` installed, a regression in 5.2.0; `SyntaxExampleDocsDirective` is still available from it when that package is installed (<gh-issue:1255>, reported by <gh-user:Kamik423>), by <gh-user:pranjalbhatia710> in <gh-pr:1256>
+- 🐛 The `{include}` directive imports `NumberLines` from `docutils.utils.code_analyzer`, since the coming docutils 1.0 no longer re-exports it from the module it was imported from, by <gh-user:chrisjsewell> in <gh-pr:1267>
+
+### 📦 Packaging
+
+- 📦 myst-docutils now requires `docutils>=0.20`: before, `pip install myst-docutils` installed no docutils, and the `myst-docutils-*` commands failed with `ModuleNotFoundError`, by <gh-user:chrisjsewell> in <gh-pr:1267>
+- 📦 Add the Python 3.15 classifier; CI now tests Python 3.15 with Sphinx 8 and 9, by <gh-user:chrisjsewell> in <gh-pr:1263>
+
+### 📚 Documentation
+
+- 📚 Show how to mix backtick and tilde fences when nesting directives (<gh-issue:493>, reported by <gh-user:john-hen>), by <gh-user:Akay-74> and <gh-user:chrisjsewell> in <gh-pr:1264> (from <gh-pr:1251>)
+- 📚 Classify explicit targets as block tokens in the syntax reference (<gh-issue:346>, reported by <gh-user:hukkin>), by <gh-user:ssyunuss> in <gh-pr:1260>
+
+### 🔧 Internal / Maintenance
+
+- 🔧 Run the test suite weekly against Sphinx's development branch, by <gh-user:AA-Turner> in <gh-pr:1081>; pin the TeX Live image of the PDF docs build (<gh-issue:1156>), by <gh-user:jseiden12> in <gh-pr:1254>; test each docutils series' latest bug-fix release, and stop asking pull requests to edit the changelog, by <gh-user:chrisjsewell> in <gh-pr:1263>; accept the CommonMark 0.31.2 comment grammar in the CommonMark tests, by <gh-user:chrisjsewell> in <gh-pr:1262>; and dependency and pre-commit hook updates and their configuration (<gh-pr:1261>, <gh-pr:1238>, <gh-pr:1270>)
+
+**Full Changelog**: [v5.2.0...v5.2.1](https://github.com/executablebooks/MyST-Parser/compare/v5.2.0...v5.2.1)
+
 ## 5.2.0 - 2026-11-10
 
 Heading anchors are now stable and documented:
