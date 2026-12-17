@@ -55,7 +55,7 @@ jobs:
       run: |
         sphinx-build -nW --keep-going -b ${{ matrix.format }} docs/ docs/_build/${{ matrix.format }}
     - name: Make PDF
-      uses: xu-cheng/latex-action@v3
+      uses: xu-cheng/latex-action@v4
       with:
         # TeX Live 2026 snapshot. Review annually and verify the PDF build before bumping.
         docker_image: ghcr.io/xu-cheng/texlive-full:20261001
