@@ -3,29 +3,24 @@
 from __future__ import annotations
 
 import os
-from io import StringIO
 from pathlib import Path
 
 import pytest
 from bs4 import BeautifulSoup
-from sphinx.application import Sphinx
 
 
-def _build(srcdir: Path, outdir: Path, page: str = "index") -> tuple[str, str]:
-    """Build the project with the html builder, return (warnings, <page>.html)."""
-    status, warning = StringIO(), StringIO()
-    app = Sphinx(
-        str(srcdir),
-        str(srcdir),
-        str(outdir),
-        str(outdir / ".doctrees"),
-        "html",
-        status=status,
-        warning=warning,
-        freshenv=True,
-    )
-    app.build()
-    return warning.getvalue(), (outdir / f"{page}.html").read_text(encoding="utf-8")
+@pytest.fixture
+def _build(make_app):
+    """Build a project with the html builder, return (warnings, <page>.html)."""
+
+    def _inner(srcdir: Path, outdir: Path, page: str = "index") -> tuple[str, str]:
+        app = make_app("html", srcdir=srcdir, builddir=outdir, freshenv=True)
+        app.build()
+        return app.warning.getvalue(), (app.outdir / f"{page}.html").read_text(
+            encoding="utf-8"
+        )
+
+    return _inner
 
 
 def _hrefs(html: str, text: str) -> list[str]:
@@ -47,9 +42,10 @@ def _symlink(target: str, link: Path, *, directory: bool = False) -> None:
     [
         pytest.param("linked.md#target-section", id="relative-path"),
         pytest.param("project:linked.md#target-section", id="project-scheme"),
+        pytest.param("/linked.md#target-section", id="root-relative"),
     ],
 )
-def test_link_to_symlinked_doc_outside_srcdir(tmp_path: Path, link: str):
+def test_link_to_symlinked_doc_outside_srcdir(_build, tmp_path: Path, link: str):
     """A link to a document that is a symlink to a file outside the source
     directory resolves to the document, rather than to the symlink target.
     """
@@ -93,7 +89,7 @@ def _alias_project(
     )
 
 
-def test_link_to_excluded_symlink_resolves_to_its_target(tmp_path: Path):
+def test_link_to_excluded_symlink_resolves_to_its_target(_build, tmp_path: Path):
     """A symlink to another document that is itself excluded is not a document,
     so a link to it resolves to the document it points to (as before symlinks
     were handled).
@@ -113,7 +109,7 @@ def test_link_to_excluded_symlink_resolves_to_its_target(tmp_path: Path):
     assert _hrefs(index_html, "g") == ["real.html"]
 
 
-def test_link_to_included_symlink_keeps_resolving_to_its_target(tmp_path: Path):
+def test_link_to_included_symlink_keeps_resolving_to_its_target(_build, tmp_path: Path):
     """When both a symlink and the document it points to are documents,
     a link to the symlink keeps resolving to the document it points to,
     so a link that already worked does not change.
@@ -150,7 +146,7 @@ def _symlinked_dir_project(tmp_path: Path, links: str) -> Path:
     return docs
 
 
-def test_link_out_of_symlinked_directory(tmp_path: Path):
+def test_link_out_of_symlinked_directory(_build, tmp_path: Path):
     """A link from a document in a symlinked directory to a document
     outside that directory resolves within the source directory.
     """
@@ -163,11 +159,15 @@ def test_link_out_of_symlinked_directory(tmp_path: Path):
     assert _hrefs(page_html, "back") == ["../index.html"]
 
 
-def test_download_link_out_of_symlinked_directory(tmp_path: Path):
+def test_download_link_out_of_symlinked_directory(_build, tmp_path: Path):
     """A link to a file (not a document) from a symlinked directory
     stays a download link of the file the symlink leads to.
     """
     docs = _symlinked_dir_project(tmp_path, "[dl](../data.csv)")
+    if not (docs / "sub" / ".." / "data.csv").resolve().is_file():
+        # Windows applies `..` before following symlinks (as `ntpath.realpath` does),
+        # so `../data.csv` is the source directory's own `data.csv`
+        pytest.skip("`..` is not applied after following symlinks")
 
     warnings, page_html = _build(docs, tmp_path / "_build", "sub/page")
 
@@ -177,7 +177,7 @@ def test_download_link_out_of_symlinked_directory(tmp_path: Path):
     assert href.endswith("/data.csv")
 
 
-def test_link_with_different_case_to_document(tmp_path: Path):
+def test_link_with_different_case_to_document(_build, tmp_path: Path):
     """Where the real path of a file is spelled as on disk (Windows),
     a link whose case differs from the file name (``Other.md`` for ``other.md``)
     keeps resolving to the document.
