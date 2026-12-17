@@ -66,27 +66,6 @@ jobs:
     #     file: ./coverage.xml
     #     fail_ci_if_error: true
 
-  # Sphinx's development branch, as an early warning: allowed to fail
-  # (continue-on-error, and not in the needs of the "check" job below)
-  test-sphinx-upstream:
-    runs-on: ubuntu-latest
-    continue-on-error: true
-
-    name: "pytest: py3.14, sphinx master, on ubuntu-latest"
-
-    steps:
-    - uses: actions/checkout@v7
-    - name: Set up Python 3.14
-      uses: actions/setup-python@v7
-      with:
-        python-version: "3.14"
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[linkify,testing]" "sphinx @ git+https://github.com/sphinx-doc/sphinx.git"
-    - name: Run pytest
-      run: pytest
-
   check-myst-docutils:
 
     name: Check myst-docutils install
