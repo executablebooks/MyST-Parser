@@ -84,6 +84,14 @@ msgstr ""
 msgid "footnote references [^1] [^a]"
 msgstr ""
 
+#: ../../index.md:72
+msgid "**bold** text 16"
+msgstr ""
+
+#: ../../index.md:74
+msgid "**bold** text 17"
+msgstr ""
+
 #: ../../index.md:67
 msgid "footnote 1"
 msgstr ""
