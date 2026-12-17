@@ -137,7 +137,8 @@ jobs:
       run: |
         python -m venv "$RUNNER_TEMP/clean"
         "$RUNNER_TEMP/clean/bin/python" -m pip install dist-docutils/*.whl
-        "$RUNNER_TEMP/clean/bin/python" -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('sphinx') is not None)"
+        "$RUNNER_TEMP/clean/bin/python" -I -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('sphinx') is not None)"
+        "$RUNNER_TEMP/clean/bin/python" -I -c "import myst_parser, sys; assert myst_parser.__file__.startswith(sys.prefix), myst_parser.__file__"
         echo "# hi" | "$RUNNER_TEMP/clean/bin/myst-docutils-html" | grep -F '<h1 class="title">hi</h1>'
     - name: Check the distribution names, and the version against the tag
       env:
