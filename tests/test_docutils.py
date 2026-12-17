@@ -72,6 +72,35 @@ guide_  guide_
     ]
 
 
+def test_eval_rst_named_links_across_blocks_and_nested_targets() -> None:
+    """A name used in several blocks, and a target nested in a directive, resolve.
+
+    Every block's references must be kept (not only the last block's),
+    and a target that is not at the top level of its block was an
+    'Unknown target name' error.
+    """
+    source = """```{eval-rst}
+guide_ and inner_
+```
+
+```{eval-rst}
+guide_
+
+.. _guide: https://example.org/guide
+
+.. note::
+
+   .. _inner: https://example.org/inner
+```
+"""
+    document = publish_doctree(source, parser=Parser())
+    assert [ref.get("refuri") for ref in document.findall(nodes.reference)] == [
+        "https://example.org/guide",
+        "https://example.org/inner",
+        "https://example.org/guide",
+    ]
+
+
 def test_parsed_literal_preserves_line_edge_whitespace():
     """Line-edge whitespace survives inline parsing in parsed literals."""
     source = "\n".join(
