@@ -12,6 +12,7 @@ import pytest
 from docutils import __version_info__ as docutils_version
 from docutils import nodes
 from docutils.core import publish_doctree, publish_string
+from docutils.writers.html5_polyglot import Writer as HTML5Writer
 from docutils.writers.latex2e import Writer as LatexWriter
 from markdown_it.token import Token
 
@@ -80,6 +81,40 @@ def test_parsed_literal_whitespace_preserves_delimiter_boundaries():
     literal = next(document.findall(nodes.literal_block))
     assert literal.astext() == "foo *  \nbar*"
     assert not list(literal.findall(nodes.emphasis))
+
+
+def test_parsed_literal_hard_break_is_a_line_ending():
+    """A hard break in a parsed literal draws one line ending, not two.
+
+    The literal block's own newline is already a line break in every writer,
+    so a raw ``<br />`` beside it would add an empty line to the listing.
+    """
+    source = "\n".join(["```{parsed-literal}", "alpha *em*\\", "beta", "```", ""])
+    output = publish_string(
+        source,
+        parser=Parser(),
+        writer=HTML5Writer(),
+        settings_overrides={"output_encoding": "unicode"},
+    )
+    assert "alpha <em>em</em>\nbeta</pre>" in output
+    assert "<br" not in output
+
+    document = publish_doctree(source, parser=Parser())
+    literal = next(document.findall(nodes.literal_block))
+    assert literal.astext() == "alpha em\nbeta"
+    assert not list(literal.findall(nodes.raw))
+
+
+def test_hard_break_outside_a_parsed_literal_is_unchanged():
+    """A hard break in a paragraph still renders as ``<br />``."""
+    source = "\n".join(["```{parsed-literal}", "a", "```", "", "alpha\\", "beta", ""])
+    output = publish_string(
+        source,
+        parser=Parser(),
+        writer=HTML5Writer(),
+        settings_overrides={"output_encoding": "unicode"},
+    )
+    assert "<p>alpha<br />\nbeta</p>" in output
 
 
 def test_cli_html(monkeypatch, capsys):
@@ -1218,3 +1253,35 @@ def test_math_inline_double_latex_no_blank_lines():
     )
     assert "\\begin{align*}" in output
     assert_no_blank_line_in_math_env(output)
+
+
+def test_eval_rst_nodes_reference_real_document():
+    """Nested nodes parsed inside ``{eval-rst}`` must reference the real document.
+
+    Previously, only direct children moved from the temporary document had their
+    ``document`` updated by ``Element.extend()``, leaving deeper descendants
+    pointing at the temporary document and its shared ``settings`` (#1241).
+    """
+    source = dedent(
+        """\
+        ```{eval-rst}
+        * First item
+
+          Paragraph with *emphasis* and ``literal``.
+
+        * Second item
+
+          .. note::
+
+             Nested directive content.
+        ```
+        """
+    )
+    document = publish_doctree(source, parser=Parser())
+
+    list_items = list(document.findall(nodes.list_item))
+    assert len(list_items) == 2
+    for node in document.findall():
+        assert node.document is document
+        raw_doc = getattr(node, "_document", None)
+        assert raw_doc is None or raw_doc is document
