@@ -1,6 +1,10 @@
 # Install pre-commit hooks via
 # pre-commit install
 
+ci:
+  # pre-commit.ci opens one hook-update pull request a month
+  autoupdate_schedule: monthly
+
 exclude: >
     (?x)^(
       \.vscode/settings\.json|

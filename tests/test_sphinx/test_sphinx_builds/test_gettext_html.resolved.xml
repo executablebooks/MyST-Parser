@@ -98,6 +98,24 @@
              
             <footnote_reference auto="1" docname="index" ids="id2" refid="a">
                 2
+        <note>
+            <table classes="colwidths-auto">
+                <tgroup cols="1">
+                    <colspec colwidth="100">
+                    <thead>
+                        <row>
+                            <entry>
+                                <paragraph>
+                                    texte 16 en 
+                                    <strong>
+                                        gras
+                    <tbody>
+                        <row>
+                            <entry>
+                                <paragraph>
+                                    texte 17 en 
+                                    <strong>
+                                        gras
     <transition classes="footnotes">
     <footnote backrefs="id1" docname="index" ids="id3" names="1">
         <label>
