@@ -614,7 +614,8 @@ class MockIncludeDirective:
         self.lineno = lineno
 
     def run(self) -> list[nodes.Element]:
-        from docutils.parsers.rst.directives.body import CodeBlock, NumberLines
+        from docutils.parsers.rst.directives.body import CodeBlock
+        from docutils.utils.code_analyzer import NumberLines
 
         if not self.document.settings.file_insertion_enabled:
             raise DirectiveError(2, f'Directive "{self.name}" disabled.')

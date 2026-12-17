@@ -1,0 +1,15 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Gamma"
+msgstr "Gama"
+
+msgid "Math $x^2$ here[^1]."
+msgstr "Maths $x^2$ ici[^1]."
+
+msgid "A footnote."
+msgstr "Une note."
+
+msgid "Also $y$ here."
+msgstr "Aussi $y$ ici."

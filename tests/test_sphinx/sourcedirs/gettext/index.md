@@ -67,3 +67,9 @@ footnote references [^1] [^a]
 [^1]: footnote 1
 
 [^a]: footnote a
+
+```{note}
+| **bold** text 16 |
+| ---------------- |
+| **bold** text 17 |
+```
