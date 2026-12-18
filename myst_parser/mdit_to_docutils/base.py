@@ -1128,7 +1128,7 @@ class DocutilsRenderer(RendererProtocol):
     def render_link_project(self, token: SyntaxTreeNode) -> None:
         """Render a link token like `<project:...>`."""
         destination = cast(str, token.attrGet("href") or "")
-        destination = destination.removeprefix("project:")
+        destination = destination.partition(":")[2]
         if destination.startswith("#"):
             return self.render_link_anchor(token, destination)
         self.create_warning(

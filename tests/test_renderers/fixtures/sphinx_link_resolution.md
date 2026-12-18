@@ -52,6 +52,32 @@
                 explicit
 .
 
+[project-scheme-case] {"myst_heading_anchors": 1}
+.
+# Title
+
+[explicit](PrOjEcT:#title)
+.
+<document source="<src>/index.md">
+    <section ids="title" names="title" slug="title">
+        <title>
+            Title
+        <paragraph>
+            <reference id_link="True" refid="title">
+                explicit
+.
+
+[path-scheme-case]
+.
+<PATH:./test.txt>
+.
+<document source="<src>/index.md">
+    <paragraph>
+        <download_reference filename="dd18bf3a8e0a2a3e53e2661c7fb53534/test.txt" refdoc="index" refdomain="True" refexplicit="False" reftarget="./test.txt" reftype="myst">
+            <literal classes="xref download myst">
+                ./test.txt
+.
+
 [implicit_anchor] {"myst_heading_anchors": 1}
 .
 # Title

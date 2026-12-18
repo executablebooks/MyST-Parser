@@ -70,6 +70,20 @@
 <src>/index.md:1: (WARNING/2) 'myst' reference target not found: 'name with spaces' [myst.xref_missing]
 .
 
+[project-scheme-case] --myst-heading-anchors=1
+.
+# Title
+
+[explicit](PrOjEcT:#title)
+.
+<document ids="title" names="title" slug="title" source="<src>/index.md" title="Title">
+    <title>
+        Title
+    <paragraph>
+        <reference id_link="True" refid="title">
+            explicit
+.
+
 [implicit_anchor] --myst-heading-anchors=1
 .
 # Title
