@@ -142,7 +142,7 @@ or an **internal** target, such as a file, heading or figure within the same pro
 
 By default, MyST will resolve link destinations according to the following rules:
 
-1. Destination beginning with a scheme (e.g. `xxx:`), will be handled according to that scheme:
+1. Destination beginning with a scheme (e.g. `xxx:`), will be handled according to that scheme (read without regard to case, so `HTTPS:` is `https:`):
 
    {style=lower-roman}
    1. Destinations beginning with `project:` will be treated as internal references

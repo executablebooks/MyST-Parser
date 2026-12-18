@@ -19,6 +19,20 @@
             https://example.com?foo=bar&a=1
 .
 
+[external-scheme-case]
+.
+[upper](HTTPS://www.google.com)
+[mail](Mailto:user@example.com)
+.
+<document source="<src>/index.md">
+    <paragraph>
+        <reference refuri="HTTPS://www.google.com">
+            upper
+
+        <reference refuri="Mailto:user@example.com">
+            mail
+.
+
 [missing]
 .
 [](#test)
@@ -54,6 +68,20 @@
 <src>/index.md:1: (WARNING/2) 'myst' reference target not found: 'test' [myst.xref_missing]
 <src>/index.md:1: (WARNING/2) 'myst' reference target not found: 'test' [myst.xref_missing]
 <src>/index.md:1: (WARNING/2) 'myst' reference target not found: 'name with spaces' [myst.xref_missing]
+.
+
+[project-scheme-case] --myst-heading-anchors=1
+.
+# Title
+
+[explicit](PrOjEcT:#title)
+.
+<document ids="title" names="title" slug="title" source="<src>/index.md" title="Title">
+    <title>
+        Title
+    <paragraph>
+        <reference id_link="True" refid="title">
+            explicit
 .
 
 [implicit_anchor] --myst-heading-anchors=1

@@ -1032,6 +1032,9 @@ class DocutilsRenderer(RendererProtocol):
 
         scheme_match = REGEX_SCHEME.match(href)
         scheme = None if scheme_match is None else scheme_match.group(1)
+        if scheme is not None and scheme not in self.md_config.url_schemes:
+            # schemes are case-insensitive (RFC 3986), e.g. `HTTPS:` is `https:`
+            scheme = scheme.lower()
         if scheme in self.md_config.url_schemes:
             return self.render_link_url(token, self.md_config.url_schemes[scheme])
 
@@ -1125,7 +1128,7 @@ class DocutilsRenderer(RendererProtocol):
     def render_link_project(self, token: SyntaxTreeNode) -> None:
         """Render a link token like `<project:...>`."""
         destination = cast(str, token.attrGet("href") or "")
-        destination = destination.removeprefix("project:")
+        destination = destination.partition(":")[2]
         if destination.startswith("#"):
             return self.render_link_anchor(token, destination)
         self.create_warning(

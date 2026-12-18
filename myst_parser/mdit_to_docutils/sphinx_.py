@@ -106,7 +106,7 @@ class SphinxRenderer(DocutilsRenderer):
 
     def render_link_project(self, token: SyntaxTreeNode) -> None:
         destination = cast(str, token.attrGet("href") or "")
-        destination = destination.removeprefix("project:")
+        destination = destination.partition(":")[2]
         if destination.startswith("#"):
             return self.render_link_anchor(token, destination)
 
@@ -141,7 +141,7 @@ class SphinxRenderer(DocutilsRenderer):
 
     def render_link_path(self, token: SyntaxTreeNode) -> None:
         destination = self.md.normalizeLinkText(cast(str, token.attrGet("href") or ""))
-        destination = destination.removeprefix("path:")
+        destination = destination.partition(":")[2]
         destination = self._handle_relative_docs(destination)
         explicit = (token.info != "auto") and (len(token.children or []) > 0)
         wrap_node = addnodes.download_reference(
