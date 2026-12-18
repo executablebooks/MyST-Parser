@@ -19,6 +19,20 @@
             https://example.com?foo=bar&a=1
 .
 
+[external-scheme-case]
+.
+[upper](HTTPS://www.google.com)
+[mail](Mailto:user@example.com)
+.
+<document source="<src>/index.md">
+    <paragraph>
+        <reference refuri="HTTPS://www.google.com">
+            upper
+
+        <reference refuri="Mailto:user@example.com">
+            mail
+.
+
 [missing] 
 .
 [](#test)
