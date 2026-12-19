@@ -1057,3 +1057,83 @@ def test_setup_sphinx_twice(app, status, warning, extensions):
     warnings = warning.getvalue().strip()
     assert warnings == ""
     assert "index" in app.env.found_docs
+
+
+def test_only_directive_with_sections_and_includes(tmp_path, make_app):
+    """Sections inside ``{only}`` (directly or via ``{include}``) stay inside
+    the ``only`` node so Sphinx's post-transform includes or strips them (#607).
+    """
+    from sphinx import addnodes
+
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "conf.py").write_text(
+        'extensions = ["myst_parser"]\nexclude_patterns = ["inc_*.md"]\n',
+        encoding="utf-8",
+    )
+    (src / "inc_hidden.md").write_text(
+        "## Included Hidden\n\nincluded hidden body\n",
+        encoding="utf-8",
+    )
+    (src / "inc_shown.md").write_text(
+        "## Included Shown\n\nincluded shown body\n",
+        encoding="utf-8",
+    )
+    (src / "index.md").write_text(
+        "# Title\n\n"
+        "````{only} not html\n"
+        "```{include} inc_hidden.md\n"
+        "```\n"
+        "````\n\n"
+        "````{only} html\n"
+        "```{include} inc_shown.md\n"
+        "```\n"
+        "````\n\n"
+        "## Section A\n\n"
+        "```{only} not html\n"
+        "## Sibling Hidden\n\n"
+        "### Nested Hidden\n\n"
+        "direct hidden body\n"
+        "```\n\n"
+        "## Section B\n",
+        encoding="utf-8",
+    )
+
+    app = make_app(buildername="html", srcdir=src)
+    app.build()
+    assert app._warning.getvalue().strip() == ""
+
+    doctree = app.env.get_doctree("index")
+    only_nodes = list(doctree.findall(addnodes.only))
+    assert len(only_nodes) == 3
+    # Each ``only`` node wraps its own section(s) rather than leaking them out.
+    assert [
+        [s.astext().splitlines()[0] for s in node.findall(nodes.section)]
+        for node in only_nodes
+    ] == [
+        ["Included Hidden"],
+        ["Included Shown"],
+        ["Sibling Hidden", "Nested Hidden"],
+    ]
+    # Sibling-level ``## Sibling Hidden`` raises its ``<only>`` to sit under ``# Title``
+    # between ``Section A`` and ``Section B``, matching Sphinx rST ``.. only::``.
+    title_section = doctree[0]
+    assert only_nodes[2].parent is title_section
+    assert title_section.index(only_nodes[2]) < title_section.index(
+        next(
+            s
+            for s in title_section.findall(nodes.section)
+            if s[0].astext() == "Section B"
+        )
+    )
+
+    html = (Path(app.outdir) / "index.html").read_text(encoding="utf-8")
+    assert "Included Hidden" not in html
+    assert "included hidden body" not in html
+    assert "Sibling Hidden" not in html
+    assert "Nested Hidden" not in html
+    assert "direct hidden body" not in html
+    assert "Included Shown" in html
+    assert "included shown body" in html
+    assert "Section A" in html
+    assert "Section B" in html

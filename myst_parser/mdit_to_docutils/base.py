@@ -178,9 +178,11 @@ class DocutilsRenderer(RendererProtocol):
         )
         self._heading_offset: int = 0
         # a mapping of heading levels to its currently associated node
-        self._level_to_section: dict[int, nodes.document | nodes.section] = {
-            0: self.document
-        }
+        self._level_to_section: dict[int, nodes.Element] = {0: self.document}
+        # when inside a nested parse with ``temp_root_node``, collect section
+        # heading levels rendered under it so callers (e.g. Sphinx's ``Only``
+        # directive) can populate ``state.memo.title_styles``
+        self._nested_heading_levels: list[int] | None = None
         # mapping of section slug to (line, id, implicit_text)
         self._heading_slugs: dict[str, tuple[int | None, str, str]] = {}
         # the next ``-N`` suffix to try for each slug base (see ``unique_slug``)
@@ -341,6 +343,7 @@ class DocutilsRenderer(RendererProtocol):
         inline: bool = False,
         temp_root_node: nodes.Element | None = None,
         heading_offset: int = 0,
+        heading_levels: list[int] | None = None,
     ) -> None:
         """Render unparsed text (appending to the current node).
 
@@ -349,6 +352,7 @@ class DocutilsRenderer(RendererProtocol):
         :param inline: whether the text is inline or block
         :param temp_root_node: If set, allow sections to be created as children of this node
         :param heading_offset: offset heading levels by this amount
+        :param heading_levels: If set (with ``temp_root_node``), append rendered section levels
         """
         tokens = (
             self.md.parseInline(text, self.md_env)
@@ -376,12 +380,16 @@ class DocutilsRenderer(RendererProtocol):
                 # and we also want to restore the level_to_section mapping at the end
                 current_level_to_section = dict(self._level_to_section.items())
                 current_root_node = self.md_env.get("temp_root_node", None)
+                current_nested_levels = self._nested_heading_levels
                 self.md_env["temp_root_node"] = temp_root_node
+                self._level_to_section = {0: temp_root_node}
+                self._nested_heading_levels = heading_levels
             yield
             self._heading_offset = current_heading_offset
             if temp_root_node is not None:
                 self.md_env["temp_root_node"] = current_root_node
                 self._level_to_section = current_level_to_section
+                self._nested_heading_levels = current_nested_levels
 
         with _restore():
             self._render_tokens(tokens)
@@ -489,7 +497,11 @@ class DocutilsRenderer(RendererProtocol):
 
         # if we are jumping up to a non-consecutive level,
         # then warn about this, since this will not be propagated in the docutils AST
-        if (level > parent_level) and (parent_level + 1 != level):
+        if (
+            (level > parent_level)
+            and (parent_level + 1 != level)
+            and parent is not self.md_env.get("temp_root_node")
+        ):
             msg = f"Non-consecutive header level increase; H{parent_level} to H{level}"
             if parent_level == 0:
                 msg = f"Document headings start at H{level}, not H1"
@@ -502,6 +514,8 @@ class DocutilsRenderer(RendererProtocol):
 
         # append the new section to the parent
         parent.append(section)
+        if self._nested_heading_levels is not None:
+            self._nested_heading_levels.append(level)
         # update the state for this section level
         self._level_to_section[level] = section
 

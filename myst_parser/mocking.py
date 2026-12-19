@@ -149,6 +149,7 @@ class MockState:
         self._lineno = lineno
         self._preserve_inline_edge_whitespace = preserve_inline_edge_whitespace
         self.document = renderer.document
+        self.parent = renderer.current_node
         self.reporter = renderer.document.reporter
         self.state_machine = state_machine
         self.inliner = MockInliner(renderer)
@@ -157,7 +158,9 @@ class MockState:
             document = self.document
             reporter = self.document.reporter
             language = renderer.language_module_rst
-            title_styles: list[str] = []
+            title_styles: list[str] = [
+                f"h{lvl}" for lvl in sorted(renderer._level_to_section) if lvl > 0
+            ]
             section_level = max(renderer._level_to_section)
             section_bubble_up_kludge = False
             inliner = self.inliner
@@ -210,12 +213,19 @@ class MockState:
             since nested heading would break the document structure)
         """
         sm_match_titles = self.state_machine.match_titles
+        nested_levels: list[int] | None = [] if match_titles else None
         with self._renderer.current_node_context(node):
             self._renderer.nested_render_text(
                 "\n".join(block),
                 self._lineno + input_offset,
                 temp_root_node=node if match_titles else None,
+                heading_levels=nested_levels,
             )
+        if nested_levels:
+            for lvl in nested_levels:
+                style = f"h{lvl}"
+                if style not in self.memo.title_styles:
+                    self.memo.title_styles.append(style)
         self.state_machine.match_titles = sm_match_titles
 
     def parse_target(self, block, block_text, lineno: int):
