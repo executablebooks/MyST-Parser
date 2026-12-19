@@ -171,7 +171,43 @@ Sphinx and MyST provide means to analyse source code and automatically generate 
 
 As opposed to `sphinx.ext.autodoc`, `sphinx-autodoc2` performs static (rather than dynamic) analysis of the source code, integrates full package documenting, and also allows for docstrings to be written in both RestructureText and MyST.
 
-[sphinx-autodoc2's `auto_mode` config option](https://sphinx-autodoc2.readthedocs.io/en/latest/config.html#confval-autodoc2_packages-auto_mode) (`True` by default) will automatically generate the full API documentation, as shown <project:/apidocs/index.rst>.
+#### Generate pages for a package
+
+Install the extensions with `python -m pip install myst-parser sphinx-autodoc2`.
+For example, suppose your Sphinx source directory is `docs/` and your Python package is next to it:
+
+```text
+mypackage/
+    __init__.py
+docs/
+    conf.py
+    index.md
+```
+
+In `docs/conf.py`, enable both extensions and give the path to the package **relative to the Sphinx source directory**:
+
+```python
+extensions = ["myst_parser", "autodoc2"]
+autodoc2_packages = ["../mypackage"]
+autodoc2_render_plugin = "myst"
+```
+
+With [`auto_mode`](https://sphinx-autodoc2.readthedocs.io/en/latest/config.html#confval-autodoc2_packages-auto_mode) enabled (the default), building the documentation generates an API index and a page for each module.
+Include the generated index in `docs/index.md`:
+
+````markdown
+# My package
+
+```{toctree}
+apidocs/index
+```
+````
+
+Run `sphinx-build -b html docs docs/_build/html` from the project root.
+Open `docs/_build/html/index.html` and follow the link to the API index.
+For a working example, see <project:/apidocs/index.rst>.
+
+#### Document a single object
 
 Alternatively, the `autodoc2-object` directive can be used to generate documentation for a single object.
 To embed in a MyST document the MyST `render_plugin` should be specified, for example:
