@@ -11,7 +11,13 @@ import sys
 from pathlib import Path
 
 import pytest
+from docutils import nodes
+from docutils.frontend import get_default_settings
+from docutils.utils import new_document
 from sphinx.util.console import strip_colors
+
+from myst_parser.config.main import merge_file_level
+from myst_parser.parsers.sphinx_ import MystParser
 
 SOURCE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "sourcedirs"))
 
@@ -645,6 +651,111 @@ def test_gettext_html(
         regress_ext=".html",
         replace={},
     )
+
+
+@pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_slugs"),
+    freshenv=True,
+    confoverrides={"language": "fr", "gettext_compact": False, "locale_dirs": ["."]},
+)
+def test_translated_local_id(
+    app,
+    status,
+    warning,
+    get_sphinx_app_output,
+):
+    """A translated snippet must not clobber the page's heading-slug metadata.
+
+    Sphinx's ``Locale`` transform parses each translated message with a new
+    document whose source ends in ``:<translated>``; when the snippet is a
+    heading (Sphinx appends an ``===`` underline to translated titles), the
+    snippet's own slugs must not replace ``env.metadata[docname]["myst_slugs"]``,
+    or local anchors in other documents stop resolving (#844).
+    """
+    app.build()
+    assert "build succeeded" in status.getvalue()  # Build succeeded
+    # only the genuinely missing anchor warns
+    warnings = warning.getvalue().strip().splitlines()
+    assert len(warnings) == 1, warnings
+    assert "local id not found in doc 'other': 'nope'" in warnings[0]
+    # and the local id still resolves to the right anchor
+    output = get_sphinx_app_output(app, filename="index.html", buildername="html")
+    assert "other.html#beta" in output
+    # nor the page's word count (that of its source text)
+    assert app.env.metadata["other"]["wordcount"]["words"] == 11
+
+
+@pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_slugs"),
+    freshenv=True,
+    confoverrides={"language": "fr", "gettext_compact": False, "locale_dirs": ["."]},
+)
+def test_translated_page_extension(app, get_sphinx_app_output):
+    """A translated snippet is parsed with its page's front-matter config.
+
+    ``other.md`` enables ``dollarmath`` in its front matter,
+    so the math in its translated paragraphs must be rendered, not left as ``$x^2$``,
+    also after a file included with a ``:parser:`` option,
+    whose own (global) config must not replace the page's.
+    """
+    app.build()
+    output = get_sphinx_app_output(app, filename="other.html", buildername="html")
+    assert "Maths" in output
+    assert "Aussi" in output
+    assert "$x^2$" not in output
+    assert "$y$" not in output
+    assert '<span class="math notranslate nohighlight">\\(x^2\\)</span>' in output
+    assert '<span class="math notranslate nohighlight">\\(y\\)</span>' in output
+
+
+@pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_slugs"),
+    freshenv=True,
+    confoverrides={"language": "fr", "gettext_compact": False, "locale_dirs": ["."]},
+)
+def test_translated_page_footnote_transition(app):
+    """A translated snippet does not reset its page's ``footnote_transition``.
+
+    ``other.md`` sets ``footnote_transition: false`` in its front matter,
+    so no transition is added before its (translated) footnotes.
+    """
+    app.build()
+    doctree = app.env.get_doctree("other")
+    assert "Une note." in doctree.astext()
+    assert not list(doctree.findall(nodes.transition))
+
+
+@pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_slugs"),
+    freshenv=True,
+)
+def test_translated_page_config_other_docname(app):
+    """A page config stored for another document is not used.
+
+    On Sphinx 8 the settings object is shared by documents of a file type,
+    and a parser may read a page without storing its config (e.g. myst-nb notebooks),
+    so a translated snippet only uses a stored config for its own docname.
+    """
+    env = app.env
+    env.prepare_settings("index")
+
+    def warn(wtype, msg):
+        raise AssertionError(msg)
+
+    page = merge_file_level(
+        env.myst_config, {"myst": {"enable_extensions": ["dollarmath"]}}, warn
+    )
+    for docname, has_math in (("other", False), ("index", True)):
+        settings = get_default_settings(MystParser)
+        settings.env = env
+        settings.myst_page_config = (docname, page)
+        document = new_document("index.md:1:<translated>", settings)
+        MystParser().parse("Also $y$ here.", document)
+        assert bool(list(document.findall(nodes.math))) is has_math, docname
 
 
 @pytest.mark.sphinx(
