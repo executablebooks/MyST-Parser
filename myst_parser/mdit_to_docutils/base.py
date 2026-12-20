@@ -1173,6 +1173,7 @@ class DocutilsRenderer(RendererProtocol):
         self.document.note_refname(ref_node)
         with self.current_node_context(ref_node, append=True):
             self.render_children(token)
+        ref_node.rawsource = ref_node.astext()
 
     def render_link_inventory(self, token: SyntaxTreeNode) -> None:
         r"""Create a link to an inventory object.
