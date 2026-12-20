@@ -39,3 +39,10 @@ def test_ast_find():
     ast = tokenize_html(text)
     found = list(ast.find("div", classes=["a"]))
     assert [e.attrs.classes for e in found] == [["a"], ["a", "b"]]
+
+
+def test_valueless_class_attribute():
+    ast = tokenize_html('<div class><div class="a"></div></div>')
+    assert ast[0].attrs.classes == []
+    found = list(ast.find("div", classes=["a"]))
+    assert [e.attrs.classes for e in found] == [["a"]]
