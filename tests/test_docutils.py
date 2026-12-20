@@ -52,6 +52,15 @@ def test_parser():
     )
 
 
+def test_unresolved_link_keeps_its_label() -> None:
+    """An unresolved link shows its label in the inline Docutils diagnostic."""
+    document = publish_doctree(
+        "Enable field lists, [see here](syntax/fieldlists) for details", parser=Parser()
+    )
+    problematic = next(document.findall(nodes.problematic))
+    assert problematic.astext() == "see here"
+
+
 def test_eval_rst_named_external_links() -> None:
     """Both table cells resolve their named reference to the external URL."""
     source = """```{eval-rst}
