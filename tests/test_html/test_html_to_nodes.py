@@ -189,3 +189,31 @@ def test_html_image_keeps_line_in_sphinx(image: str, inline: bool) -> None:
     assert len(images) == 1
     apply_source_workaround(images[0])
     assert images[0].line == 3
+
+
+def test_html_admonition_valueless_class() -> None:
+    """A valueless class attribute must not crash html_admonition parsing."""
+    warnings = StringIO()
+    source = (
+        "<div class><p>raw block</p></div>\n\n"
+        '<div class="admonition"><p class>Heading</p><p>body</p></div>\n'
+    )
+    document = publish_doctree(
+        source,
+        parser=Parser(),
+        settings_overrides={
+            "myst_enable_extensions": ["html_admonition"],
+            "warning_stream": warnings,
+        },
+    )
+    raw_nodes = list(document.findall(nodes.raw))
+    assert len(raw_nodes) == 1
+    assert raw_nodes[0].astext() == "<div class><p>raw block</p></div>\n"
+    admonitions = list(document.findall(nodes.admonition))
+    assert len(admonitions) == 1
+    assert admonitions[0].children[0].astext() == "Note"
+    assert [p.astext() for p in admonitions[0].findall(nodes.paragraph)] == [
+        "Heading",
+        "body",
+    ]
+    assert warnings.getvalue() == ""
