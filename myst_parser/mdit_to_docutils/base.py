@@ -1016,6 +1016,12 @@ class DocutilsRenderer(RendererProtocol):
         - If the link is an autolink/linkify type link, forward to `render_link_url`
         - Otherwise, forward to `render_link_internal`
         """
+        href = cast(str, token.attrGet("href") or "")
+        # A same-document anchor is internal in every mode, including strict
+        # CommonMark/GFM and `all_links_external`.
+        if href.startswith("#"):
+            return self.render_link_anchor(token, href)
+
         if (
             self.md_config.commonmark_only
             or self.md_config.gfm_only
@@ -1025,10 +1031,6 @@ class DocutilsRenderer(RendererProtocol):
 
         if "class" in token.attrs and "external" in str(token.attrs["class"]).split():
             return self.render_link_url(token)
-
-        href = cast(str, token.attrGet("href") or "")
-        if href.startswith("#"):
-            return self.render_link_anchor(token, href)
 
         scheme_match = REGEX_SCHEME.match(href)
         scheme = None if scheme_match is None else scheme_match.group(1)
@@ -1057,13 +1059,17 @@ class DocutilsRenderer(RendererProtocol):
         ref_node = nodes.reference()
         self.add_line_and_source_path(ref_node, token)
         attribute_keys = ["class", "id", "reftitle", "target", "rel"]
-        if self.md_config.links_external_new_tab:
+        uri = cast(str, token.attrGet("href") or "")
+        # Only external URLs should open in a new tab; relative and
+        # same-document links can reach this renderer in strict modes.
+        scheme_match = REGEX_SCHEME.match(uri)
+        is_external = uri.startswith("//") or scheme_match is not None
+        if self.md_config.links_external_new_tab and is_external:
             token.attrs.setdefault("target", "_blank")
             token.attrs.setdefault("rel", "noreferrer noopener")
         self.copy_attributes(
             token, ref_node, attribute_keys, aliases={"title": "reftitle"}
         )
-        uri = cast(str, token.attrGet("href") or "")
         implicit_text: str | None = None
 
         if conversion is not None:
