@@ -1376,3 +1376,23 @@ def test_table_source_and_line(source: str, row_lines: list[int]) -> None:
             "abcdef", [line for line in row_lines for _ in range(2)], strict=True
         )
     ]
+
+
+@pytest.mark.parametrize(
+    "mode", ["myst_commonmark_only", "myst_gfm_only", "myst_all_links_external"]
+)
+def test_anchor_and_relative_links_are_not_external(mode):
+    doctree = publish_doctree(
+        "# Heading\n\n"
+        "[anchor](#heading) [relative](other.md) "
+        "[external](https://example.com)\n",
+        parser=Parser(),
+        settings_overrides={mode: True, "myst_links_external_new_tab": True},
+    )
+    references = list(doctree.findall(nodes.reference))
+    assert len(references) == 3
+    anchor, relative, external = references
+    assert anchor.get("refid") == "heading"
+    assert anchor.get("target") is None
+    assert relative.get("target") is None
+    assert external.get("target") == "_blank"
