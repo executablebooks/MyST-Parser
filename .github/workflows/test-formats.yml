@@ -43,14 +43,14 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
-    - name: Set up Python 3.11
+    - name: Set up Python 3.12
       uses: actions/setup-python@v7
       with:
-        python-version: "3.11"
+        python-version: "3.12"
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -e .[linkify,rtd]
+        pip install -e '.[linkify,rtd]' 'sphinx>=9.1.1'
     - name: Build docs
       run: |
         sphinx-build -nW --keep-going -b ${{ matrix.format }} docs/ docs/_build/${{ matrix.format }}
