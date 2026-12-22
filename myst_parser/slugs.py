@@ -20,15 +20,13 @@ import re
 import unicodedata
 from collections.abc import Callable, Container, MutableMapping
 
-_GITHUB_CLEAN = re.compile(r"[^\w\u4e00-\u9fff\- ]")
-
 
 def github_slugify(title: str) -> str:
     """Convert a heading title to a GitHub-style slug.
 
     Algorithm: lowercase the title; replace spaces with hyphens ``-``;
     remove every character that is not a word character (``\\w``),
-    a CJK ideograph (U+4E00-U+9FFF), a hyphen or a space.
+    a Unicode mark (category M), a hyphen or a space.
 
     Leading/trailing whitespace is deliberately *not* stripped first,
     so it survives as leading/trailing hyphens
@@ -37,7 +35,11 @@ def github_slugify(title: str) -> str:
     See https://github.com/jch/html-pipeline/blob/master/lib/html/pipeline/toc_filter.rb
     and https://gist.github.com/asabaylus/3071099
     """
-    return _GITHUB_CLEAN.sub("", title.lower().replace(" ", "-"))
+    return "".join(
+        char
+        for char in title.lower().replace(" ", "-")
+        if char.isalnum() or char in "_-" or unicodedata.category(char).startswith("M")
+    )
 
 
 _GITLAB_CLEAN = re.compile(r"[^\w\- ]")
