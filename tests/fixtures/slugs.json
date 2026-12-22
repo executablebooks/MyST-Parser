@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "description": "Normative conformance corpus for MyST heading-anchor slugs. 'slugify' rows pin SLUG_PRESETS[preset](input) == expected, byte-for-byte; 'unique' rows pin unique_slug(slug, existing) == expected. The set is append-only within a version; any semantic change to an existing vector or algorithm requires a version bump. An empty expected slug means the heading receives no anchor.",
   "slugify": [
     {
@@ -46,6 +46,36 @@
       "preset": "github",
       "input": "Hello 🎉 World!",
       "expected": "hello--world"
+    },
+    {
+      "preset": "github",
+      "input": "हिन्दी भाषा",
+      "expected": "हिन्दी-भाषा"
+    },
+    {
+      "preset": "github",
+      "input": "વાસ્તવિક શહેર",
+      "expected": "વાસ્તવિક-શહેર"
+    },
+    {
+      "preset": "github",
+      "input": "काल",
+      "expected": "काल"
+    },
+    {
+      "preset": "github",
+      "input": "कल",
+      "expected": "कल"
+    },
+    {
+      "preset": "github",
+      "input": "Café!",
+      "expected": "café"
+    },
+    {
+      "preset": "github",
+      "input": "a⃝",
+      "expected": "a⃝"
     },
     {
       "preset": "gitlab",

@@ -145,5 +145,5 @@ def test_slugs_module_has_no_third_party_deps():
 
 def test_corpus_metadata():
     """The corpus carries its contract version and policy."""
-    assert CORPUS["version"] == 1
+    assert CORPUS["version"] == 2
     assert "append-only" in CORPUS["description"]
