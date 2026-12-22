@@ -204,6 +204,21 @@ print('yep!')
 ``````
 :::
 
+You can also use different fence characters for adjacent levels. For example,
+use tildes for the outer directive and backticks for the inner one. Both fences
+can then use three characters, and the inner fence may still be indented by up
+to three spaces:
+
+:::{syntax-example}
+~~~{note}
+Check the configuration first.
+
+   ```{warning}
+   Restart the application after changing the configuration.
+   ```
+~~~
+:::
+
 #### Markdown-friendly directives
 
 Want to use syntax that renders correctly in standard Markdown editors?

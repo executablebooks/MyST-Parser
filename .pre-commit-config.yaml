@@ -1,6 +1,10 @@
 # Install pre-commit hooks via
 # pre-commit install
 
+ci:
+  # pre-commit.ci opens one hook-update pull request a month
+  autoupdate_schedule: monthly
+
 exclude: >
     (?x)^(
       \.vscode/settings\.json|
@@ -21,7 +25,7 @@ repos:
     - id: trailing-whitespace
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.4
+    rev: v0.17.7
     hooks:
     - id: ruff-check
       args: [--fix]
@@ -35,8 +39,8 @@ repos:
       additional_dependencies:
       - types-urllib3
       - sphinx~=8.2
-      - markdown-it-py~=4.2
-      - mdit-py-plugins~=0.7.0
+      - markdown-it-py~=4.4
+      - mdit-py-plugins~=0.8.0
       - sphinx-syntax-example~=0.2.0
       files: >
         (?x)^(

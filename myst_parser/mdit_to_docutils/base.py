@@ -49,6 +49,7 @@ from myst_parser import inventory
 from myst_parser._compat import findall
 from myst_parser.config.main import MdParserConfig, UrlSchemeType
 from myst_parser.mocking import (
+    _PRESERVE_LINE_EDGE_WHITESPACE,
     MockIncludeDirective,
     MockingError,
     MockInliner,
@@ -182,6 +183,8 @@ class DocutilsRenderer(RendererProtocol):
         }
         # mapping of section slug to (line, id, implicit_text)
         self._heading_slugs: dict[str, tuple[int | None, str, str]] = {}
+        # the next ``-N`` suffix to try for each slug base (see ``unique_slug``)
+        self._heading_slug_suffixes: dict[str, int] = {}
 
     @property
     def sphinx_env(self) -> BuildEnvironment | None:
@@ -258,6 +261,11 @@ class DocutilsRenderer(RendererProtocol):
 
     def _render_initialise(self) -> None:
         """Initialise the render of the document."""
+        if str(self.document["source"]).endswith(":<translated>"):
+            # a sphinx translation snippet is spliced into its page, which has
+            # the meta nodes already (and sphinx discards a snippet whose
+            # first node is not the translated one)
+            return
         self.current_node.extend(
             html_meta_to_nodes(
                 self.md_config.html_meta,
@@ -270,9 +278,14 @@ class DocutilsRenderer(RendererProtocol):
     def _render_finalise(self) -> None:
         """Finalise the render of the document."""
 
+        # when sphinx parses a translation snippet (``_publish_msgstr``),
+        # the document source ends with ":<translated>";
+        # such a snippet must not overwrite the page's own metadata
+        is_translated = str(self.document["source"]).endswith(":<translated>")
+
         # save for later reference resolution
         self.document.myst_slugs = self._heading_slugs
-        if self._heading_slugs and self.sphinx_env:
+        if self._heading_slugs and self.sphinx_env and not is_translated:
             self.sphinx_env.metadata[self.sphinx_env.docname]["myst_slugs"] = (
                 self._heading_slugs
             )
@@ -302,7 +315,7 @@ class DocutilsRenderer(RendererProtocol):
         wordcount_metadata = self.md_env.get("wordcount", {})
         if wordcount_metadata:
             # save the wordcount to the sphinx BuildEnvironment metadata
-            if self.sphinx_env is not None:
+            if self.sphinx_env is not None and not is_translated:
                 meta = self.sphinx_env.metadata.setdefault(self.sphinx_env.docname, {})
                 meta["wordcount"] = wordcount_metadata
 
@@ -611,6 +624,12 @@ class DocutilsRenderer(RendererProtocol):
         self.current_node.append(nodes.Text("\n"))
 
     def render_hardbreak(self, token: SyntaxTreeNode) -> None:
+        if self.md_env.get(_PRESERVE_LINE_EDGE_WHITESPACE):
+            # inside a literal block (a parsed-literal), the line ending is
+            # already a line break in every writer, so a raw break beside it
+            # would draw a second one: an empty line in the listing
+            self.current_node.append(nodes.Text("\n"))
+            return
         self.current_node.append(nodes.raw("", "<br />\n", format="html"))
         self.current_node.append(nodes.raw("", "\\\\\n", format="latex"))
 
@@ -909,6 +928,7 @@ class DocutilsRenderer(RendererProtocol):
                 token,
                 self._heading_slugs,
                 self.md_config.heading_slug_func,
+                next_suffix=self._heading_slug_suffixes,
             )
         except Exception as error:
             self.create_warning(
@@ -1564,12 +1584,17 @@ class DocutilsRenderer(RendererProtocol):
 
     def render_table_row(self, token: SyntaxTreeNode) -> None:
         row = nodes.row()
+        # set source/line explicitly: nodes within a directive don't
+        # inherit them, and Sphinx's gettext skips nodes without a source
+        self.add_line_and_source_path(row, token)
         with self.current_node_context(row, append=True):
             for child in token.children or []:
                 entry = nodes.entry()
                 para = nodes.paragraph(
                     child.children[0].content if child.children else ""
                 )
+                self.add_line_and_source_path(entry, token)
+                self.add_line_and_source_path(para, token)
                 style = child.attrGet("style")  # i.e. the alignment when using e.g. :--
                 if style and style in (
                     "text-align:left",
@@ -1882,11 +1907,30 @@ class DocutilsRenderer(RendererProtocol):
         newdoc.reporter = self.reporter
         # pad the line numbers artificially so they offset with the fence block
         pseudosource = ("\n" * token_line(token)) + token.content
-        # actually parse the rst into our document
-        MockRSTParser().parse(pseudosource, newdoc)
+        # docutils only binds the reporter's line lookup if it has none, so remove
+        # any existing one, to let this block's state machine map its own lines
+        # (which `.. include::` shifts), then restore it afterwards
+        line_func = getattr(self.reporter, "get_source_and_line", None)
+        if line_func is not None:
+            del self.reporter.get_source_and_line
+        try:
+            # actually parse the rst into our document
+            MockRSTParser().parse(pseudosource, newdoc)
+        finally:
+            if line_func is not None:
+                self.reporter.get_source_and_line = line_func
+            else:
+                self.reporter.__dict__.pop("get_source_and_line", None)
         for node in newdoc:
             if node["names"]:
                 self.document.note_explicit_target(node, node)
+        for child in newdoc.children:
+            for descendant in child.findall():
+                if getattr(descendant, "_document", None) is newdoc:
+                    descendant.document = self.document
+        # Docutils resolves named hyperlinks using the host document's refnames.
+        for name, references in newdoc.refnames.items():
+            self.document.refnames.setdefault(name, []).extend(references)
         self.current_node.extend(newdoc.children)
 
     def render_directive(
@@ -2271,8 +2315,13 @@ def compute_unique_slug(
     token_tree: SyntaxTreeNode,
     slugs: Container[str],
     slug_func: Callable[[str], str] | None = None,
+    *,
+    next_suffix: MutableMapping[str, int] | None = None,
 ) -> str:
-    """Compute the slug for a heading token, unique against existing slugs."""
+    """Compute the slug for a heading token, unique against existing slugs.
+
+    :param next_suffix: passed on to :func:`~myst_parser.slugs.unique_slug`.
+    """
     slug_func = github_slugify if slug_func is None else slug_func
     tokens = token_tree.to_tokens()
     inline_token = tokens[1]
@@ -2281,4 +2330,4 @@ def compute_unique_slug(
         for child in (inline_token.children or [])
         if child.type in ["text", "code_inline"]
     )
-    return unique_slug(slug_func(title), slugs)
+    return unique_slug(slug_func(title), slugs, next_suffix=next_suffix)

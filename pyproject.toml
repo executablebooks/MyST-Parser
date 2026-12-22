@@ -19,6 +19,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
     "Topic :: Software Development :: Libraries :: Python Modules",
@@ -36,8 +37,8 @@ requires-python = ">=3.11"
 dependencies = [
     "docutils>=0.20,<0.24",
     "jinja2", # required for substitutions, but let sphinx choose version
-    "markdown-it-py~=4.2",
-    "mdit-py-plugins~=0.7",
+    "markdown-it-py~=4.4",
+    "mdit-py-plugins~=0.8",
     "pyyaml",
     "sphinx>=8,<10",
 ]
@@ -49,7 +50,7 @@ Documentation = "https://myst-parser.readthedocs.io"
 [project.optional-dependencies]
 code_style = ["pre-commit~=4.0"]
 # for use with "linkify" extension
-linkify = ["linkify-it-py~=2.0"]
+linkify = ["linkify-it-py>=2.2.2,<3"]
 # Note: This is only required for internal use
 rtd = [
     "sphinx>=8",
@@ -89,11 +90,11 @@ mypy = [
     "mypy==2.4.1",
     "types-urllib3",
     "sphinx~=8.2",
-    "markdown-it-py~=4.2",
-    "mdit-py-plugins~=0.7.0",
+    "markdown-it-py~=4.4",
+    "mdit-py-plugins~=0.8.0",
     "sphinx-syntax-example~=0.2.0",
 ]
-ruff = ["ruff==0.17.4"]
+ruff = ["ruff==0.17.7"]
 
 [project.scripts]
 myst-anchors = "myst_parser.cli:print_anchors"

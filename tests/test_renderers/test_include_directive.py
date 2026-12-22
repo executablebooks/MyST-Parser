@@ -79,3 +79,25 @@ def test_errors(file_params, tmp_path, monkeypatch):
         report_stream.getvalue().replace(str(tmp_path) + os.sep, "tmpdir/"),
         rstrip=True,
     )
+
+
+def test_number_lines_import(tmp_path, monkeypatch):
+    """A literal include with ``:number-lines:`` works when docutils'
+    ``directives.body`` no longer re-exports ``NumberLines`` (docutils 1.0).
+    """
+    from docutils import nodes
+    from docutils.parsers.rst.directives import body
+
+    monkeypatch.delattr(body, "NumberLines", raising=False)
+    monkeypatch.chdir(tmp_path)
+    tmp_path.joinpath("other.txt").write_text("a\nb\n")
+
+    doctree = publish_doctree(
+        "```{include} other.txt\n:literal:\n:number-lines: 3\n```\n",
+        parser=Parser(),
+    )
+
+    (literal,) = doctree.findall(nodes.literal_block)
+    numbers = [node.astext() for node in literal.findall(nodes.inline)]
+    assert numbers == ["3 ", "4 "]
+    assert literal.astext() == "3 a\n4 b"
