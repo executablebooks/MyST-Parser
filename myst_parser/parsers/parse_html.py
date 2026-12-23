@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import inspect
 import itertools
+import re
 from collections import abc, deque
 from collections.abc import Callable, Iterable, Iterator
 from html.parser import HTMLParser
@@ -435,6 +436,36 @@ class HtmlToAst(HTMLParser):
 
     def handle_comment(self, data: str):
         self.struct.nest_terminal(Comment, data)
+
+
+class _HTMLCommentStripper(HTMLParser):
+    """Remove comment spans while keeping the original spelling of other HTML."""
+
+    def __init__(self, source: str) -> None:
+        super().__init__(convert_charrefs=False)
+        self.source = source
+        self.line_offsets = [0, *(match.end() for match in re.finditer("\n", source))]
+        self.parts: list[str] = []
+        self.previous_end = 0
+
+    def handle_comment(self, data: str) -> None:
+        line, column = self.getpos()
+        start = self.line_offsets[line - 1] + column
+        end = start + len("<!--") + len(data)
+        # HTMLParser can also report malformed declarations as comments.
+        if self.source.startswith("<!--", start) and self.source.startswith("-->", end):
+            self.parts.append(self.source[self.previous_end : start])
+            self.previous_end = end + len("-->")
+
+    def strip(self) -> str:
+        self.feed(self.source)
+        self.parts.append(self.source[self.previous_end :])
+        return "".join(self.parts)
+
+
+def strip_html_comments(text: str) -> str:
+    """Remove HTML comments using the standard ``<!-- ... -->`` delimiters."""
+    return _HTMLCommentStripper(text).strip()
 
 
 def tokenize_html(text: str, name: str = "", convert_charrefs: bool = False) -> Root:

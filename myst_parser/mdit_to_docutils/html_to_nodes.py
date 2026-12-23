@@ -7,7 +7,12 @@ from typing import TYPE_CHECKING
 
 from docutils import nodes
 
-from myst_parser.parsers.parse_html import Data, Element, tokenize_html
+from myst_parser.parsers.parse_html import (
+    Data,
+    Element,
+    strip_html_comments,
+    tokenize_html,
+)
 from myst_parser.warnings_ import MystWarnings
 
 if TYPE_CHECKING:
@@ -47,6 +52,11 @@ def html_to_nodes(
     text: str, line_number: int, renderer: DocutilsRenderer
 ) -> list[nodes.Element]:
     """Convert HTML to docutils nodes."""
+    if renderer.md_config.strip_html_comments and "<!--" in text:
+        text = strip_html_comments(text)
+        if not text.strip():
+            return []
+
     if renderer.md_config.gfm_only:
         text, _ = RE_FLOW.subn(lambda s: s.group(0).replace("<", "&lt;"), text)
 

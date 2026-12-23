@@ -22,6 +22,12 @@ Configuration in Docutils, in the [](docutils.md) section.
 :scope: global
 ```
 
+### HTML comments
+
+By default, MyST passes HTML comments (`<!-- ... -->`) through to the rendered HTML.
+Set `myst_strip_html_comments = True` in `conf.py` to remove inline and block HTML comments,
+including comments inside raw HTML blocks. Comment syntax shown in code spans or code blocks is preserved.
+
 ### Extensions
 
 Configuration specific to syntax extensions:
