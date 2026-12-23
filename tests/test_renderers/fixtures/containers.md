@@ -57,3 +57,17 @@ This is **content**
             <strong>
                 content
 .
+
+eval-rst directive:
+.
+:::{eval-rst}
+Some `RST <https://docutils.sourceforge.io/rst.html>`_
+:::
+.
+<document source="<src>/index.md">
+    <paragraph>
+        Some
+        <reference name="RST" refuri="https://docutils.sourceforge.io/rst.html">
+            RST
+        <target ids="rst" names="rst" refuri="https://docutils.sourceforge.io/rst.html">
+.
