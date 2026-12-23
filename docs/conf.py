@@ -6,6 +6,7 @@
 
 from datetime import date
 
+from sphinx import version_info
 from sphinx.application import Sphinx
 
 from myst_parser import __version__
@@ -213,10 +214,9 @@ tippy_enable_wikitips = False
 # -- LaTeX output -------------------------------------------------
 
 latex_engine = "xelatex"
-# drop the default "colorrows" style: colortbl in TeX Live 2026 breaks it
-# (https://github.com/sphinx-doc/sphinx/issues/14465);
-# it can be restored once CI runs a Sphinx release (>=9.1.1) containing the fix
-latex_table_style = ["booktabs"]
+if version_info < (9, 1, 1):
+    # TeX Live 2026 breaks colorrows on older Sphinx releases (Sphinx #14465).
+    latex_table_style = ["booktabs"]
 
 # -- Local Sphinx extensions -------------------------------------------------
 
