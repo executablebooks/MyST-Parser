@@ -752,6 +752,10 @@ class MockIncludeDirective:
         source = self.renderer.document["source"]
         rsource = self.renderer.reporter.source
         line_func = getattr(self.renderer.reporter, "get_source_and_line", None)
+        # A nested include must leave the outer include's path settings intact.
+        env = self.renderer.md_env
+        path_keys = ("relative-images", "relative-docs")
+        previous_paths = {key: env[key] for key in path_keys if key in env}
         try:
             self.renderer.document["source"] = str(path)
             self.renderer.reporter.source = str(path)
@@ -777,8 +781,9 @@ class MockIncludeDirective:
         finally:
             self.renderer.document["source"] = source
             self.renderer.reporter.source = rsource
-            self.renderer.md_env.pop("relative-images", None)
-            self.renderer.md_env.pop("relative-docs", None)
+            for key in path_keys:
+                env.pop(key, None)
+            env.update(previous_paths)
             if line_func is not None:
                 self.renderer.reporter.get_source_and_line = line_func
             else:

@@ -101,3 +101,27 @@ def test_number_lines_import(tmp_path, monkeypatch):
     numbers = [node.astext() for node in literal.findall(nodes.inline)]
     assert numbers == ["3 ", "4 "]
     assert literal.astext() == "3 a\n4 b"
+
+
+def test_nested_include_preserves_relative_images(tmp_path, monkeypatch):
+    from docutils import nodes
+
+    monkeypatch.chdir(tmp_path)
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    (sub / "inner.md").write_text("Nested text")
+    (sub / "outer.md").write_text(
+        "![before](before.png)\n\n```{include} inner.md\n```\n\n![after](after.png)\n"
+    )
+
+    doctree = publish_doctree(
+        "```{include} sub/outer.md\n:relative-images:\n```\n\n![root](root.png)\n",
+        parser=Parser(),
+        source_path=str(tmp_path / "index.md"),
+    )
+
+    assert [image["uri"] for image in doctree.findall(nodes.image)] == [
+        "sub/before.png",
+        "sub/after.png",
+        "root.png",
+    ]
