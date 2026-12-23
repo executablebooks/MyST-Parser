@@ -1014,6 +1014,40 @@ def test_colon_fence_option_warning_line():
     )
 
 
+def test_eval_rst_colon_fence() -> None:
+    """``:::{eval-rst}`` renders reStructuredText without an unknown directive warning."""
+    stream = io.StringIO()
+    source = dedent(
+        """\
+        :::{eval-rst}
+        Some `RST <https://docutils.sourceforge.io/rst.html>`_
+        :::
+
+        ::::{note}
+        :::{eval-rst}
+        **nested bold**
+        :::
+        ::::
+        """
+    )
+    doctree = publish_doctree(
+        source=source,
+        parser=Parser(),
+        settings_overrides={
+            "warning_stream": stream,
+            "myst_enable_extensions": ["colon_fence"],
+        },
+    )
+    assert stream.getvalue() == ""
+    refs = list(doctree.findall(nodes.reference))
+    assert len(refs) == 1
+    assert refs[0].astext() == "RST"
+    assert refs[0]["refuri"] == "https://docutils.sourceforge.io/rst.html"
+    note = next(doctree.findall(nodes.note))
+    strong = next(note.findall(nodes.strong))
+    assert strong.astext() == "nested bold"
+
+
 def test_include_literal_line(tmp_path):
     """A literal ``include`` block's source line reflects ``start-line``."""
     inc = tmp_path / "inc.txt"

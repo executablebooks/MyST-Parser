@@ -1774,6 +1774,8 @@ class DocutilsRenderer(RendererProtocol):
         name = parts[0] if parts else ""
         arguments = parts[1] if len(parts) > 1 else ""
 
+        if name == "{eval-rst}":
+            return self.render_restructuredtext(token)
         if name.startswith("{") and name.endswith("}"):
             if token.content.startswith(":::"):
                 # the content starts with a nested fence block,
