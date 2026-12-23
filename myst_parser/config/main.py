@@ -333,6 +333,14 @@ class MdParserConfig:
         },
     )
 
+    strip_html_comments: bool = dc.field(
+        default=False,
+        metadata={
+            "validator": instance_of(bool),
+            "help": "Remove HTML comments from rendered Markdown",
+        },
+    )
+
     html_meta: dict[str, str] = dc.field(
         default_factory=dict,
         metadata={

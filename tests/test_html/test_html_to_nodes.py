@@ -51,6 +51,38 @@ def test_html_to_nodes(file_params, mock_renderer, normalize_doctree_xml):
     file_params.assert_expected(normalize_doctree_xml(output.pformat()), rstrip=True)
 
 
+@pytest.mark.parametrize("strip_html_comments", [False, True])
+def test_html_comments(strip_html_comments: bool) -> None:
+    """Filter comments in raw HTML without changing surrounding content."""
+    block = (
+        "<DIV title='<!-- attribute text -->'>\n"
+        "{content}\n"
+        "<script>const marker = '<!-- script text -->';</script>\n"
+        "</DIV>\n"
+    )
+    commented_block = block.format(content="<!-- first -->text<!-- second\ncomment -->")
+    markdown = (
+        "<!-- standalone\ncomment -->\n\n"
+        "before<!-- inline comment -->after\n\n"
+        f"{commented_block}\n"
+        "`<!-- code sample -->`\n"
+    )
+    settings = {"myst_strip_html_comments": True} if strip_html_comments else {}
+    doctree = publish_doctree(markdown, parser=Parser(), settings_overrides=settings)
+
+    raw_html = [node.astext() for node in doctree.findall(nodes.raw)]
+    if strip_html_comments:
+        assert raw_html == [block.format(content="text")]
+        assert next(doctree.findall(nodes.paragraph)).astext() == "beforeafter"
+    else:
+        assert raw_html == [
+            "<!-- standalone\ncomment -->\n",
+            "<!-- inline comment -->",
+            commented_block,
+        ]
+    assert next(doctree.findall(nodes.literal)).astext() == "<!-- code sample -->"
+
+
 @pytest.mark.parametrize(
     "alt",
     ["ordinary text", "A # sign", '"quoted" text', "First\nsecond", "  padded text  "],
