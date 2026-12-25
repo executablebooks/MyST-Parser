@@ -1057,3 +1057,34 @@ def test_setup_sphinx_twice(app, status, warning, extensions):
     warnings = warning.getvalue().strip()
     assert warnings == ""
     assert "index" in app.env.found_docs
+
+
+@pytest.mark.sphinx(
+    buildername="latex",
+    srcdir=os.path.join(SOURCE_DIR, "latex_tables"),
+    freshenv=True,
+)
+def test_latex_table_alignment(app, status, warning):
+    """The alignment of table columns should be kept in LaTeX."""
+    app.build()
+    assert "build succeeded" in status.getvalue()
+    assert warning.getvalue().strip() == ""
+    assert ":widths: is ignored" not in status.getvalue()
+
+    (output,) = Path(app.outdir).glob("*.tex")
+    specs = re.findall(
+        r"\\begin\{(?:tabulary|tabular|longtable)\}"
+        r"(?:\{\\linewidth\})?(?:\[\w\])?\{(.*)\}\n",
+        output.read_text(encoding="utf8"),
+    )
+    assert specs == [
+        "LCRT",
+        "TT",
+        (
+            r"\X{1}{6}>{\raggedleft\arraybackslash}\X{2}{6}"
+            r">{\centering\arraybackslash}\X{3}{6}"
+        ),
+        "|T|R|",
+        "lJ",
+        "lr",
+    ]

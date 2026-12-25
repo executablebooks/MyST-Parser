@@ -34,6 +34,7 @@ def setup_sphinx(app: Sphinx, load_parser: bool = False) -> None:
         FigureMarkdown,
         SubstitutionReferenceRole,
     )
+    from myst_parser.sphinx_ext.latex_tables import LatexTableAlignment
     from myst_parser.sphinx_ext.mathjax import override_mathjax
     from myst_parser.sphinx_ext.myst_refs import MystReferenceResolver
 
@@ -58,6 +59,7 @@ def setup_sphinx(app: Sphinx, load_parser: bool = False) -> None:
     app.add_transform(UnreferencedFootnotesDetector)
 
     app.add_post_transform(MystReferenceResolver)
+    app.add_post_transform(LatexTableAlignment)
 
     # override only the html writer visit methods for container,
     # to remove the "container" class for divs
