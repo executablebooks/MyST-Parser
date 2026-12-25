@@ -18,6 +18,9 @@ Cells in a column can be aligned using the `:` character:
 | a    | b      | c     |
 :::
 
+The alignment is also used in LaTeX (PDF) output with Sphinx,
+unless the table has a {rst:dir}`tabularcolumns` directive before it.
+
 :::{admonition} Aligning cells in Sphinx HTML themes
 :class: tip dropdown
 
