@@ -1905,6 +1905,9 @@ class DocutilsRenderer(RendererProtocol):
         newdoc["source"] = self.document["source"]
         newdoc.settings = self.document.settings
         newdoc.reporter = self.reporter
+        # share the transformer, so that pending nodes (e.g. from `.. contents::`)
+        # are resolved with the rest of the host document
+        newdoc.transformer = self.document.transformer
         # pad the line numbers artificially so they offset with the fence block
         pseudosource = ("\n" * token_line(token)) + token.content
         # docutils only binds the reporter's line lookup if it has none, so remove
