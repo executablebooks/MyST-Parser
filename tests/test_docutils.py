@@ -101,6 +101,20 @@ guide_
     ]
 
 
+def test_eval_rst_contents() -> None:
+    """A table of contents in ``{eval-rst}`` lists the headings of the page.
+
+    The directive adds a pending node, which was never resolved (#318).
+    """
+    template = "# Title\n\n```{}\n```\n\n## One\n\n## Two\n"
+    document = publish_doctree(
+        template.format("{eval-rst}\n.. contents::"), parser=Parser()
+    )
+    assert not list(document.findall(nodes.pending))
+    expected = publish_doctree(template.format("{contents}"), parser=Parser())
+    assert document.pformat() == expected.pformat()
+
+
 def test_parsed_literal_preserves_line_edge_whitespace():
     """Line-edge whitespace survives inline parsing in parsed literals."""
     source = "\n".join(
