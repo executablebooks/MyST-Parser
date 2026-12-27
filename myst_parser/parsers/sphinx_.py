@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from typing import Any
+
 from docutils import nodes
 from docutils.parsers.rst import Parser as RstParser
 from sphinx.parsers import Parser as SphinxParser
@@ -26,6 +29,9 @@ from myst_parser.parsers.mdit import create_md_parser
 from myst_parser.warnings_ import create_warning
 
 SPHINX_LOGGER = logging.getLogger(__name__)
+
+RE_TRANSLATED_TITLE = re.compile(r".+\n=+", re.DOTALL)
+"""Matches the snippet of a translated title, which sphinx underlines."""
 
 
 class MystParser(SphinxParser):
@@ -99,7 +105,17 @@ class MystParser(SphinxParser):
 
         parser = create_md_parser(config, SphinxRenderer)
         parser.options["document"] = document
-        parser.render(inputstring)
+        if is_translation and RE_TRANSLATED_TITLE.fullmatch(inputstring):
+            # a title only contains inline syntax, so its start must not be read
+            # as that of another block, e.g. "1. Title" as a list;
+            # but the render can parse blocks, e.g. for a substitution
+            md_env: dict[str, Any] = {}
+            with parser.reset_rules():
+                parser.block.ruler.enableOnly(["lheading", "paragraph"])
+                tokens = parser.parse(inputstring, md_env)
+            parser.renderer.render(tokens, parser.options, md_env)
+        else:
+            parser.render(inputstring)
 
         if not is_translation:
             # stored after the render, so that a file parsed during it
