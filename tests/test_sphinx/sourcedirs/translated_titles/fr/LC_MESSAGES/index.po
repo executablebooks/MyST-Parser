@@ -1,0 +1,26 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "1. Hello *world*"
+msgstr "1. Bonjour *monde*"
+
+msgid "- Dashed"
+msgstr "- Avec tiret"
+
+msgid "\\# of items"
+msgstr "# des éléments"
+
+msgid "Setext title"
+msgstr ""
+"3. Titre\n"
+"setext"
+
+msgid "Plain"
+msgstr "Simple"
+
+msgid "4. {{ icon }}"
+msgstr "4. {{ icon }} traduit"
+
+msgid "2. Admonition title"
+msgstr "2. Titre du bloc"

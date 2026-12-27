@@ -759,6 +759,36 @@ def test_translated_page_config_other_docname(app):
 
 
 @pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_titles"),
+    freshenv=True,
+    confoverrides={"language": "fr", "gettext_compact": False, "locale_dirs": ["."]},
+)
+def test_translated_titles(app, status, warning):
+    """A translated title is used, even if it looks like the start of a block.
+
+    For example ``1. Bonjour`` would be a list, if it was not a title (#852).
+    """
+    app.build()
+    assert "build succeeded" in status.getvalue()  # Build succeeded
+    assert warning.getvalue().strip() == ""
+    doctree = app.env.get_doctree("index")
+    titles = list(doctree.findall(nodes.title))
+    assert [title.astext() for title in titles] == [
+        "1. Bonjour monde",
+        "- Avec tiret",
+        "# des éléments",
+        "3. Titre\nsetext",
+        "Simple",
+        "4. Icon traduit",
+        "2. Titre du bloc",
+    ]
+    # inline syntax is still parsed, including a substitution by a block
+    assert [node.astext() for node in titles[0].findall(nodes.emphasis)] == ["monde"]
+    assert len(list(titles[5].findall(nodes.image))) == 1
+
+
+@pytest.mark.sphinx(
     buildername="gettext",
     srcdir=os.path.join(SOURCE_DIR, "gettext"),
     freshenv=True,
