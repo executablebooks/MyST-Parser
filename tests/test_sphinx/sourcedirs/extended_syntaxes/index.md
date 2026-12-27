@@ -48,6 +48,8 @@ other term
 
 {term}`other term`
 
+[](<#other term>)
+
 :::{figure-md} target
 :class: other
 

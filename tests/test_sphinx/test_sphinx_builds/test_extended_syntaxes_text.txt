@@ -46,6 +46,8 @@ other term
 
 *other term*
 
+*other term*
+
    [image: fun-fish][image]This is a caption in **Markdown**
 
    [image: fishy][image]This is a caption in **Markdown**

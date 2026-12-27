@@ -80,6 +80,9 @@
             <pending_xref refdoc="index" refdomain="std" refexplicit="False" reftarget="other term" reftype="term" refwarn="True">
                 <inline classes="xref std std-term">
                     other term
+        <paragraph>
+            <pending_xref refdoc="index" refdomain="True" refexplicit="False" reftarget="other term" reftype="myst">
+                <inline classes="xref myst">
         <figure classes="other" ids="target" names="target">
             <image alt="fun-fish" candidates="{'*': 'fun-fish.png'}" uri="fun-fish.png">
             <caption>

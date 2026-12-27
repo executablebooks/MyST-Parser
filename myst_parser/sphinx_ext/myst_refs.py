@@ -393,6 +393,9 @@ class MystReferenceResolver(ReferencesResolver):
                 res_domain,
                 res_role.replace(":", "-"),
             ]
+            # Match the term role before the generic literal fallback runs.
+            if res_role == "std:term" and not newnode[0].children:
+                newnode[0].append(nodes.Text(target))
 
         return newnode
 
