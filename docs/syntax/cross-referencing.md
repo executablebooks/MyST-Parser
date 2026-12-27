@@ -399,6 +399,8 @@ Sphinx offers numerous [roles for referencing](#usage/restructuredtext/roles) sp
 
 These can also be used within MyST documents, although it is recommended to use the Markdown syntax where possible, which is more portable and native to MyST.
 
+A glossary link with an empty label, such as `[](<#my other term>)`, displays the term as ordinary text, just like the `{term}` role.
+
 :::{syntax-example}
 Sphinx roles:
 
