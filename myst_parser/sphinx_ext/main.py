@@ -8,7 +8,10 @@ from sphinx.transforms import (
     UnreferencedFootnotesDetector as SphinxUnreferencedFootnotesDetector,
 )
 
-from myst_parser.mdit_to_docutils.transforms import UnreferencedFootnotesDetector
+from myst_parser.mdit_to_docutils.transforms import (
+    ResolveAnchorIds,
+    UnreferencedFootnotesDetector,
+)
 from myst_parser.parsers.docutils_ import (
     depart_container_html,
     visit_container_html,
@@ -57,6 +60,9 @@ def setup_sphinx(app: Sphinx, load_parser: bool = False) -> None:
     app.registry.transforms.remove(SphinxUnreferencedFootnotesDetector)
     app.add_transform(UnreferencedFootnotesDetector)
 
+    # register globally so MyST anchor links rendered into non-MyST host
+    # documents (e.g. RST pages) resolve the same as in MyST pages
+    app.add_transform(ResolveAnchorIds)
     app.add_post_transform(MystReferenceResolver)
 
     # override only the html writer visit methods for container,
