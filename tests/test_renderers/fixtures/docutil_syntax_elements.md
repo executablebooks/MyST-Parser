@@ -190,6 +190,24 @@ Image with escapable html:
         <image alt="alt" uri="http://www.google%3C%3E.com">
 .
 
+Image alt consisting of an inline code span:
+.
+![`x < y`](comparison.svg)
+.
+<document source="notset">
+    <paragraph>
+        <image alt="x < y" uri="comparison.svg">
+.
+
+Image alt with code inside emphasis:
+.
+![Press **`Ctrl+C`** to copy](keyboard.png)
+.
+<document source="notset">
+    <paragraph>
+        <image alt="Press Ctrl+C to copy" uri="keyboard.png">
+.
+
 Image alt with escapes and entities:
 .
 ![a \* b &amp; C:\Python26](x.png)

@@ -12,6 +12,9 @@ The standard Markdown syntax for images is:
 
 This will create an **inline** image, which is displayed in the flow of the text.
 
+The text in square brackets provides the image's alternative text.
+Inline code is included without the backticks, so ``![Press `Ctrl+C` to copy](keyboard.png)`` gives the alternative text "Press Ctrl+C to copy".
+
 The [attrs_inline](syntax/attributes/inline) extension can be used to add attributes to an inline image:
 
 :::{syntax-example}
