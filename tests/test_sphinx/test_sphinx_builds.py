@@ -22,6 +22,95 @@ from myst_parser.parsers.sphinx_ import MystParser
 SOURCE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "sourcedirs"))
 
 
+def test_myst_fragment_can_link_to_rst_host(make_app, tmp_path: Path):
+    """MyST anchors in a fragment resolve against the assembled host document."""
+    srcdir = tmp_path / "src"
+    srcdir.mkdir()
+    (srcdir / "conf.py").write_text(
+        'extensions = ["myst_parser"]\nexclude_patterns = ["fragment.md"]\n',
+        encoding="utf-8",
+    )
+    (srcdir / "index.rst").write_text(
+        "Index\n=====\n\n"
+        ".. include:: fragment.md\n"
+        "   :parser: myst_parser.sphinx_\n\n"
+        ".. _host-label:\n\n"
+        "Host section\n------------\n",
+        encoding="utf-8",
+    )
+    (srcdir / "fragment.md").write_text(
+        "[](\x23host-label)\n\n[Broken](\x23missing-anchor)\n",
+        encoding="utf-8",
+    )
+    app = make_app("html", srcdir=srcdir, builddir=tmp_path / "_build", freshenv=True)
+    app.build()
+
+    output = (app.outdir / "index.html").read_text(encoding="utf-8")
+    assert '<a class="reference internal" href="#host-label">' in output
+    assert '<span class="std std-ref">Host section</span>' in output
+    warnings = app.warning.getvalue()
+    assert "myst.xref_missing" in warnings
+    assert "missing-anchor" in warnings
+    assert "host-label" not in warnings
+
+
+def test_myst_fragment_in_rst_directive_resolves_anchors(make_app, tmp_path: Path):
+    """MyST anchors rendered directly into an RST document resolve like in MyST pages."""
+    srcdir = tmp_path / "src"
+    srcdir.mkdir()
+    (srcdir / "conf.py").write_text(
+        "\n".join(
+            [
+                "from docutils import nodes",
+                "from sphinx.util.docutils import SphinxDirective",
+                "from myst_parser.mdit_to_docutils.sphinx_ import SphinxRenderer",
+                "from myst_parser.parsers.mdit import create_md_parser",
+                "",
+                'extensions = ["myst_parser"]',
+                "",
+                "class MystFragmentDirective(SphinxDirective):",
+                "    has_content = True",
+                "    def run(self):",
+                "        container = nodes.container()",
+                "        parser = create_md_parser(self.env.myst_config, SphinxRenderer)",
+                '        parser.options["document"] = self.state.document',
+                "        renderer = parser.renderer",
+                "        renderer.setup_render(parser.options, {})",
+                "        renderer.current_node = container",
+                "        renderer.nested_render_text(",
+                '            "\\n".join(self.content),',
+                "            self.content_offset + 1,",
+                "        )",
+                "        return [container]",
+                "",
+                "def setup(app):",
+                '    app.add_directive("myst-fragment", MystFragmentDirective)',
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (srcdir / "index.rst").write_text(
+        "Index\n=====\n\n"
+        ".. myst-fragment::\n\n"
+        "   [](#host-label)\n\n"
+        "   [Broken](#missing-anchor)\n\n"
+        ".. _host-label:\n\n"
+        "Host section\n------------\n",
+        encoding="utf-8",
+    )
+    app = make_app("html", srcdir=srcdir, builddir=tmp_path / "_build", freshenv=True)
+    app.build()
+
+    output = (app.outdir / "index.html").read_text(encoding="utf-8")
+    assert '<a class="reference internal" href="#host-label">' in output
+    assert '<span class="std std-ref">Host section</span>' in output
+    warnings = app.warning.getvalue()
+    assert "myst.xref_missing" in warnings
+    assert "missing-anchor" in warnings
+    assert "host-label" not in warnings
+
+
 @pytest.mark.sphinx(
     buildername="html",
     srcdir=os.path.join(SOURCE_DIR, "basic"),

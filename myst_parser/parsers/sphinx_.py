@@ -18,7 +18,6 @@ from myst_parser.mdit_to_docutils.transforms import (
     AddSlugIds,
     CollectFootnotes,
     PrioritiseExplicitIds,
-    ResolveAnchorIds,
     ResolveSectionRefs,
     SortFootnotes,
 )
@@ -58,7 +57,6 @@ class MystParser(SphinxParser):
             CollectFootnotes,
             AddSlugIds,
             PrioritiseExplicitIds,
-            ResolveAnchorIds,
             ResolveSectionRefs,
         ]
 

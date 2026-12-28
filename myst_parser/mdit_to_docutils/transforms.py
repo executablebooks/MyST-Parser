@@ -224,6 +224,14 @@ class ResolveAnchorIds(Transform):
 
     def apply(self, **kwargs: t.Any) -> None:
         """Apply the transform."""
+        refnodes = [
+            refnode
+            for refnode in findall(self.document)(nodes.reference)
+            if refnode.get("id_link")
+        ]
+        if not refnodes:
+            return
+
         # gather the implicit heading slugs
         # name -> (line, slug, title)
         slugs: dict[str, tuple[int, str, str]] = getattr(
@@ -279,10 +287,7 @@ class ResolveAnchorIds(Transform):
 
             explicit[name] = (labelid, implicit_title)
 
-        for refnode in findall(self.document)(nodes.reference):
-            if not refnode.get("id_link"):
-                continue
-
+        for refnode in refnodes:
             target = refnode["refuri"][1:]
             del refnode["refuri"]
 
