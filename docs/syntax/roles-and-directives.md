@@ -152,6 +152,7 @@ A reference from outside: :ref:`syntax/directives/parsing`
 :::
 
 Note how the text is integrated into the rest of the document, so we can also reference [party fish](rst-fun-fish) anywhere else in the documentation.
+You can also define a reStructuredText substitution in one `eval-rst` block and use it in another `eval-rst` block on the same page.
 
 #### Nesting directives
 

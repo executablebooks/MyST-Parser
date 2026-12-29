@@ -101,6 +101,26 @@ guide_
     ]
 
 
+def test_eval_rst_image_substitution_across_blocks() -> None:
+    """An image substitution and a link can share a name across eval-rst blocks."""
+    source = """```{eval-rst}
+.. |logo| image:: logo.png
+```
+
+```{eval-rst}
+.. csv-table::
+
+   logo_, |logo|
+
+.. _logo: https://example.org/
+```
+"""
+    document = publish_doctree(source, parser=Parser())
+    table = next(document.findall(nodes.table))
+    assert [image["uri"] for image in table.findall(nodes.image)] == ["logo.png"]
+    assert next(table.findall(nodes.reference))["refuri"] == "https://example.org/"
+
+
 def test_parsed_literal_preserves_line_edge_whitespace():
     """Line-edge whitespace survives inline parsing in parsed literals."""
     source = "\n".join(

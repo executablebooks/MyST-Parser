@@ -1921,9 +1921,12 @@ class DocutilsRenderer(RendererProtocol):
                 self.reporter.get_source_and_line = line_func
             else:
                 self.reporter.__dict__.pop("get_source_and_line", None)
+        # Substitutions and hyperlink targets have separate namespaces in rST.
         for node in newdoc:
-            if node["names"]:
+            if node["names"] and not isinstance(node, nodes.substitution_definition):
                 self.document.note_explicit_target(node, node)
+        for name, definition in newdoc.substitution_defs.items():
+            self.document.note_substitution_def(definition, name)
         for child in newdoc.children:
             for descendant in child.findall():
                 if getattr(descendant, "_document", None) is newdoc:
