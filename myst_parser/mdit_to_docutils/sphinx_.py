@@ -17,6 +17,7 @@ from sphinx.util import logging
 
 from myst_parser import inventory
 from myst_parser.mdit_to_docutils.base import (
+    REGEX_SCHEME,
     DocutilsRenderer,
     strip_blank_lines,
     token_line,
@@ -196,6 +197,25 @@ class SphinxRenderer(DocutilsRenderer):
             classes = ["xref", "myst"]
 
         self._process_wrap_node(wrap_node, token, explicit, classes, path_dest)
+
+    def render_image(self, token: SyntaxTreeNode) -> None:
+        """Resolve percent-encoded local image URIs when the decoded file exists on disk."""
+        super().render_image(token)
+        if not self.sphinx_env.srcdir or not self.current_node.children:
+            return
+        img_node = self.current_node[-1]
+        if not isinstance(img_node, nodes.image):
+            return
+        destination = img_node.get("uri", "")
+        if not destination or REGEX_SCHEME.match(destination):
+            return
+        decoded = self.md.normalizeLinkText(destination)
+        if decoded == destination:
+            return
+        if not Path(self._link_target_path(destination)).is_file() and (
+            Path(self._link_target_path(decoded)).is_file()
+        ):
+            img_node["uri"] = decoded
 
     def get_inventory_matches(
         self,
