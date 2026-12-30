@@ -17,6 +17,7 @@ from sphinx.util import logging
 
 from myst_parser import inventory
 from myst_parser.mdit_to_docutils.base import (
+    REGEX_SCHEME,
     DocutilsRenderer,
     strip_blank_lines,
     token_line,
@@ -103,6 +104,23 @@ class SphinxRenderer(DocutilsRenderer):
         if env.path2doc(lexical) in env.found_docs:
             return lexical
         return resolved
+
+    def render_image(self, token: SyntaxTreeNode) -> None:
+        super().render_image(token)
+        node = cast(nodes.image, self.current_node[-1])
+        uri = node["uri"]
+        decoded = self.md.normalizeLinkText(uri)
+        if decoded == uri or REGEX_SCHEME.match(uri):
+            return
+        # markdown-it percent-encodes the destination, but Sphinx looks for a file
+        # of that name: decode it, unless a file is named as written
+        env = self.sphinx_env
+        written, unquoted = (
+            os.path.isfile(env.relfn2path(path, env.docname)[1])
+            for path in (uri, decoded)
+        )
+        if unquoted and not written:
+            node["uri"] = decoded
 
     def render_link_project(self, token: SyntaxTreeNode) -> None:
         destination = cast(str, token.attrGet("href") or "")
