@@ -98,6 +98,14 @@
             <paragraph>
                 <pending_xref refdoc="index" refdomain="doc" refexplicit="False" reftarget="subfolder/other2" reftargetid="title-anchors" reftype="myst">
                     <inline classes="xref myst">
+            <paragraph>
+                <pending_xref myst_link_uri="True" refdoc="index" refdomain="True" refexplicit="False" reftarget="other#title-anchors" reftype="myst">
+                    <inline classes="xref myst">
+            <paragraph>
+                <pending_xref myst_link_uri="True" refdoc="index" refdomain="True" refexplicit="True" reftarget="subfolder/other2#title-anchors" reftitle="Section" reftype="myst">
+                    <inline classes="xref myst">
+                        <strong>
+                            Other section
     <section classes="tex2jax_ignore mathjax_ignore" ids="intersphinx-via intersphinx-via-" names="intersphinx\ via\ #" slug="intersphinx-via-">
         <title>
             Intersphinx via 

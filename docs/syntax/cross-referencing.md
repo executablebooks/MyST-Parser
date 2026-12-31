@@ -157,6 +157,7 @@ By default, MyST will resolve link destinations according to the following rules
    2. If the destination is an absolute path (starts with `/`), it is resolved relative to the root of the project (i.e. the source directory).
    3. If that path relates to another document in the project (e.g. a `.md` or `.rst` file), then it will link to the first heading in that document.
    4. Links to project documents can also include a `#` fragment identifier, to link to a specific heading in that document.
+      In Sphinx, both `[](guide.md#installation)` and `[](guide#installation)` link to the same heading in `guide.md`.
    5. If the path is to a non-source file (e.g. a `.png` or `.pdf` file), then the link will be to the file itself, e.g. to download it.
    6. If the path is not found, a warning is emitted and the destination is kept as the link,
       e.g. `[text](other.html#id)` links to `other.html#id`,
