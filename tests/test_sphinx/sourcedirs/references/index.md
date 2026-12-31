@@ -55,6 +55,10 @@ subfolder/other2.md
 
 [](subfolder/other2.md#title-anchors)
 
+[](other#title-anchors)
+
+[**Other section**](subfolder/other2#title-anchors "Section")
+
 
 # Intersphinx via `#`
 

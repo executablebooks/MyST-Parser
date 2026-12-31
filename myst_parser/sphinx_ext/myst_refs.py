@@ -116,6 +116,16 @@ class MystReferenceResolver(ReferencesResolver):
                 newnode = self._resolve_myst_ref_intersphinx(
                     node, contnode, target, search_domains
                 )
+            if newnode is None and node.get("myst_link_uri") and "#" in target:
+                # For [text](docname#fragment), preserve exact matches above
+                # before resolving the document name relative to the source.
+                path, fragment = target.split("#", 1)
+                docname = docname_join(refdoc, path)
+                if docname in self.env.all_docs:
+                    node["reftarget"] = docname
+                    node["reftargetid"] = fragment
+                    self.resolve_myst_ref_doc(node)
+                    continue
             if newnode is None and node.get("reflocalid"):
                 # fall back to an implicit local anchor that demonstrably
                 # exists in the source document (e.g. a heading beyond the
