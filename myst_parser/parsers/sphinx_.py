@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from docutils import nodes
 from docutils.parsers.rst import Parser as RstParser
+from markdown_it.rules_core import StateCore
 from sphinx.parsers import Parser as SphinxParser
 from sphinx.util import logging
 
@@ -99,9 +102,22 @@ class MystParser(SphinxParser):
 
         parser = create_md_parser(config, SphinxRenderer)
         parser.options["document"] = document
-        parser.render(inputstring)
+        md_env: dict[str, Any] = {}
+        if is_translation:
+            # the snippet may use the reference definitions of its page
+            # (``[text][label]``), but its own ones take precedence
+            references = env.temp_data.get("myst_references", {})
+
+            def add_page_references(state: StateCore) -> None:
+                defined = state.env.setdefault("references", {})
+                for label, reference in references.items():
+                    defined.setdefault(label, reference)
+
+            parser.core.ruler.after("block", "page_references", add_page_references)
+        parser.render(inputstring, md_env)
 
         if not is_translation:
+            env.temp_data["myst_references"] = md_env.get("references", {})
             # stored after the render, so that a file parsed during it
             # (an ``include`` with a ``:parser:`` option) cannot replace it;
             # with its docname, since the settings may be shared by documents
