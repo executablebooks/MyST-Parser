@@ -759,6 +759,36 @@ def test_translated_page_config_other_docname(app):
 
 
 @pytest.mark.sphinx(
+    buildername="html",
+    srcdir=os.path.join(SOURCE_DIR, "translated_references"),
+    freshenv=True,
+    confoverrides={"language": "fr", "gettext_compact": False, "locale_dirs": ["."]},
+)
+def test_translated_references(app, warning):
+    """A translated snippet can use the reference definitions of its page.
+
+    A definition in the translation itself replaces the one of the page,
+    and definitions do not leak into other pages.
+    """
+    app.build()
+    assert warning.getvalue() == ""
+    doctree = app.env.get_and_resolve_doctree("index", app.builder)
+    links = [
+        (node.astext(), node["refuri"])
+        for node in doctree.findall(nodes.reference)
+        if "refuri" in node
+    ]
+    assert links == [
+        ("lien externe", "https://example.com"),
+        ("document", "other.html"),
+        ("shortcut", "https://example.com/shortcut"),
+        ("lien remplacé", "https://example.com/fr"),
+    ]
+    other = app.env.get_doctree("other").astext()
+    assert "Un [lien][external] qui" in other
+
+
+@pytest.mark.sphinx(
     buildername="gettext",
     srcdir=os.path.join(SOURCE_DIR, "gettext"),
     freshenv=True,

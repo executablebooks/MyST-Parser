@@ -1,0 +1,6 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "A [link][external] that is not defined here."
+msgstr "Un [lien][external] qui n'est pas défini ici."

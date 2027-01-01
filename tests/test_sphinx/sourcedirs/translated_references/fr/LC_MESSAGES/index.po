@@ -1,0 +1,12 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "An [external link][external], a [document][other] and a [shortcut]."
+msgstr "Un [lien externe][external], un [document][other] et un [shortcut]."
+
+msgid "The [replaced link][external]."
+msgstr ""
+"Le [lien remplacé][external].\n"
+"\n"
+"[external]: https://example.com/fr"
